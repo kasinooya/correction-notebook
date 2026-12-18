@@ -62,7 +62,7 @@ def check(browser, url):
         page = context.new_page()
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        page.add_init_script("localStorage.setItem('little-math-notebook.demo.v2.learning', '{\"states\":{}}')")
+        page.add_init_script("localStorage.setItem('little-math-notebook.school.v2.learning', '{\"states\":{}}')")
         page.goto(url + '#practice')
         page.get_by_role('button', name='去举一反三').click()
         seen = set()

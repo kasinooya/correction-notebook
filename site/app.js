@@ -196,7 +196,7 @@
   const data = window.NOTEBOOK_DATA ?? { edition: 'demo', versions: [] };
   const learningSeed = window.NOTEBOOK_LEARNING ?? { app: 'little-math-notebook-learning', version: 1, states: {} };
   const local = data.edition === 'local';
-  const key = `little-math-notebook.${local ? 'local' : 'demo'}.v2`;
+  const key = `little-math-notebook.${data.edition || 'demo'}.v2`;
   const activeVersionKey = `${key}.activeVersion`;
   const learningKey = `${key}.learning`;
   const main = document.getElementById('main-content');
@@ -646,7 +646,7 @@
   function renderRoute(name) {
     route = name;
     $('#crumb').textContent = routes[name];
-    const badge = local && validDate(data.updated) ? `资料更新 · ${shortDate(data.updated)}` : local ? '本地错题' : '演示版 · 原创示例';
+    const badge = validDate(data.updated) ? `资料更新 · ${shortDate(data.updated)}` : local ? '本地错题' : '错题本';
     $('#edition').innerHTML = `${icon(local ? 'calendar' : 'book')}<span>${badge}</span>`;
     each('[data-route]', link => link.dataset.route === name ? link.setAttribute('aria-current', 'page') : link.removeAttribute('aria-current'));
     if (name === 'practice' && !practice) newPractice();
