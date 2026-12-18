@@ -101,17 +101,43 @@
     return { next, count };
   }
 
+  function mergeBackup(current, incoming) {
+    const ids = new Set(current.map(item => item.id));
+    const missing = incoming.filter(item => !ids.has(item.id));
+    // A full real-question backup can replace untouched starter examples. Any
+    // existing work on examples and all user-created questions are retained.
+    const defaults = new Map(local ? [] : validate(data.records).map(item => [item.id, JSON.stringify(item)]));
+    const includesRealQuestions = incoming.some(item => !item.id.startsWith('demo-'));
+    const incomingIds = new Set(incoming.map(item => item.id));
+    const upgrade = supplement(current, incoming);
+    const kept = upgrade.next.filter(item => !includesRealQuestions || incomingIds.has(item.id) || defaults.get(item.id) !== JSON.stringify(item));
+    return { next: [...kept, ...missing], added: missing.length, pictures: upgrade.count, removedDemos: current.length - kept.length };
+  }
+
   let storageError = '';
   function load() {
     const seed = validate(data.records);
     let current = seed;
     try {
       const saved = localStorage.getItem(key);
+      const archiveKey = local && validDate(data.backfillBefore) ? `${key}.archive-before-${data.backfillBefore}` : '';
+      const needsArchive = archiveKey && localStorage.getItem(archiveKey) === null;
       if (saved !== null) {
         current = validate(JSON.parse(saved));
         const upgrade = local ? supplement(current, seed) : { count: 0 };
-        if (!upgrade.count) return current;
-        current = validate(upgrade.next);
+        let next = upgrade.next ?? current;
+        let changed = upgrade.count > 0;
+        if (needsArchive) {
+          const kept = next.filter(item => item.date >= data.backfillBefore);
+          const archived = next.filter(item => item.date < data.backfillBefore);
+          localStorage.setItem(archiveKey, JSON.stringify(archived));
+          changed = changed || archived.length > 0;
+          next = kept;
+        }
+        current = next;
+        if (!changed) return current;
+      } else if (needsArchive) {
+        localStorage.setItem(archiveKey, JSON.stringify([]));
       }
       localStorage.setItem(key, JSON.stringify(current));
     } catch {
@@ -273,7 +299,7 @@
       <h2>导出备份</h2><p>当前共有 ${records.length} 道题，其中 ${records.filter(item => item.paper).length} 道带原题图。导出的文件包含图片、题目、答案和掌握状态，请妥善保管。</p>
       <div class="button-row"><button class="button primary" data-action="export">${icon('download')}导出 JSON</button></div>
     </div><form class="panel" id="import-form">
-      <h2>导入备份</h2><p id="import-instructions" class="backup-note">选择错题本导出的 JSON。可替换全部记录，也可以只给已有的同一道题补上原题图，保留当前进度。</p>
+      <h2>导入备份</h2><p id="import-instructions" class="backup-note">选择 JSON 备份。建议合并：补入缺题和原题图，保留当前题目和掌握状态。只有要恢复成某份备份时才选择替换。</p>
       <div class="button-row"><input class="import-file" type="file" name="file" aria-label="选择错题本备份" aria-describedby="import-instructions" accept=".json,application/json" required>
       <button class="button" type="submit">${icon('upload')}读取备份</button></div><p class="error" role="alert" hidden></p>
     </form>`;
@@ -513,26 +539,25 @@
           save(result, message);
           renderRoute('backup');
         };
-        const upgrade = supplement(records, next);
-        if (upgrade.count) {
-          modal('选择导入方式', `<p>这份备份能给当前的 ${upgrade.count} 道错题补上原题图，保留你的记录和掌握状态。</p>
-            <p class="form-note">如选择替换，当前的 ${records.length} 道题及进度将全部改为备份中的 ${next.length} 道。</p>
-            <div class="button-row"><button class="button primary" id="supplement-paper">仅补充原题图</button>
-              <button class="button" id="replace-backup">替换全部记录</button><button class="button" data-action="close">取消</button></div>`);
-          $('#supplement-paper').addEventListener('click', () => {
-            try {
-              const result = validate(upgrade.next);
-              dialog.close();
-              update(result, `已补充 ${upgrade.count} 道原题图，进度不变`);
-            } catch (error) {
-              dialog.close();
-              showError(form, error);
-            }
-          });
-          $('#replace-backup').addEventListener('click', () => confirmModal('替换全部记录？', '这会替换你现有的错题和掌握状态。请确认已导出需要保留的内容。', () => update(next, `已导入 ${next.length} 道错题`)));
-        } else {
-          confirmModal('替换本地记录？', `备份有 ${next.length} 道题。导入会替换这里的 ${records.length} 道题（包括掌握状态），请确认已备份当前数据。`, () => update(next, `已导入 ${next.length} 道错题`));
-        }
+        const merged = mergeBackup(records, next);
+        const difference = `补入 ${merged.added} 道缺题，给 ${merged.pictures} 道已有题补图`;
+        const mergeLabel = !merged.added && merged.pictures ? '仅补充原题图' : '合并并保留进度';
+        modal('选择导入方式', `<p>合并后共有 ${merged.next.length} 道：${difference}，保留已有题的修改和掌握状态。</p>
+          ${merged.removedDemos ? `<p class="form-note">同时移除 ${merged.removedDemos} 道未改动的默认示例。</p>` : ''}
+          <p class="form-note">如选择替换，当前的 ${records.length} 道题及进度将全部改为备份中的 ${next.length} 道。</p>
+          <div class="button-row"><button class="button primary" id="merge-backup">${mergeLabel}</button>
+            <button class="button" id="replace-backup">替换全部记录</button><button class="button" data-action="close">取消</button></div>`);
+        $('#merge-backup').addEventListener('click', () => {
+          try {
+            const result = validate(merged.next);
+            dialog.close();
+            update(result, merged.added || merged.pictures ? `已${difference}，进度不变` : '没有缺失的题目或题图');
+          } catch (error) {
+            dialog.close();
+            showError(form, error);
+          }
+        });
+        $('#replace-backup').addEventListener('click', () => confirmModal('替换全部记录？', '这会替换你现有的错题和掌握状态。请确认已导出需要保留的内容。', () => update(next, `已导入 ${next.length} 道错题`)));
       } catch (error) { showError(form, error instanceof SyntaxError ? new Error('无法读取 JSON，请选择有效的备份文件。') : error); }
     }
   });
