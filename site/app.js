@@ -25,15 +25,180 @@
   ];
   const byTopic = Object.fromEntries(topics.map(topic => [topic.id, topic]));
   const statusText = { pending: '待复习', mastered: '已掌握', verify: '待核对' };
-  const routes = { overview: '错题总览', garden: '知识园地', practice: '错题重练', analysis: '错题分析', backup: '数据备份' };
+  function svgFigure(body, width, height, label) {
+    return `<svg class="figure-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><g font-family="inherit">${body}</g></svg>`;
+  }
+  function tenFrame(x, y, count, color = '#e9a23b') {
+    const grid = 'M0 42h190 M38 0v84 M76 0v84 M114 0v84 M152 0v84';
+    return `<g transform="translate(${x} ${y})"><rect width="190" height="84" rx="6" fill="#fff" stroke="#8aa089" stroke-width="2"/>
+      <path d="${grid}" fill="none" stroke="#8aa089" stroke-width="2"/>
+      ${dotRow(19, 21, Math.min(5, count), color, 11, 38)}${dotRow(19, 63, Math.max(0, count - 5), color, 11, 38)}</g>`;
+  }
+  function dotRow(x, y, count, color = '#f0a04b', radius = 11, gap = 32) {
+    return Array.from({ length: count }, (_, i) =>
+      `<circle cx="${x + i * gap}" cy="${y}" r="${radius}" fill="${color}" stroke="#7a5b21" stroke-width="2"/>`).join('');
+  }
+  function cross(x, y) {
+    return `<path d="M${x - 8} ${y - 8} L${x + 8} ${y + 8} M${x + 8} ${y - 8} L${x - 8} ${y + 8}" stroke="#b4462e" stroke-width="3" stroke-linecap="round"/>`;
+  }
+  function shape(x, y, type, color = '#e7a13b', size = 17) {
+    if (type === 'circle') return `<circle cx="${x}" cy="${y}" r="${size}" fill="${color}" stroke="#7a5b21" stroke-width="2"/>`;
+    if (type === 'triangle') return `<path d="M${x} ${y - size} L${x + size} ${y + size} L${x - size} ${y + size} Z" fill="${color}" stroke="#7a5b21" stroke-width="2"/>`;
+    if (type === 'square') return `<rect x="${x - size}" y="${y - size}" width="${size * 2}" height="${size * 2}" rx="4" fill="${color}" stroke="#7a5b21" stroke-width="2"/>`;
+    if (type === 'star') {
+      const points = Array.from({ length: 10 }, (_, i) => {
+        const angle = i * Math.PI / 5;
+        const radius = size * (i % 2 ? 0.45 : 1);
+        return `${(x + radius * Math.sin(angle)).toFixed(1)},${(y - radius * Math.cos(angle)).toFixed(1)}`;
+      }).join(' ');
+      return `<polygon points="${points}" fill="${color}" stroke="#7a5b21" stroke-width="2"/>`;
+    }
+    return '';
+  }
+  function shapeRow(x, y, count, type, color = '#e7a13b', size = 17, gap = 42) {
+    return Array.from({ length: count }, (_, i) => shape(x + i * gap, y, type, color, size)).join('');
+  }
+  function face(x, y, color = '#f2b879') {
+    return `<g><circle cx="${x}" cy="${y}" r="17" fill="${color}" stroke="#8a5a2b" stroke-width="2"/><circle cx="${x - 5}" cy="${y - 3}" r="2.2" fill="#213329"/><circle cx="${x + 5}" cy="${y - 3}" r="2.2" fill="#213329"/><path d="M${x - 5} ${y + 6} Q${x} ${y + 10} ${x + 5} ${y + 6}" fill="none" stroke="#8a5a2b" stroke-width="1.8" stroke-linecap="round"/></g>`;
+  }
+  function bird(x, y, color = '#6aa7d8') {
+    return `<g transform="translate(${x} ${y})"><circle r="12" fill="${color}"/><circle cx="7" cy="-4" r="2.4" fill="#213329"/><path d="M11 1 20 -1 11 5Z" fill="#f2b84b"/><path d="M-6 -9 Q0 -15 7 -10" stroke="${color}" stroke-width="3" fill="none" stroke-linecap="round"/></g>`;
+  }
+  function vBird(x, y, color = '#6aa7d8') {
+    return `<path d="M${x - 10} ${y + 5} Q${x} ${y - 8} ${x + 10} ${y + 5}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round"/>`;
+  }
+  function pencil(x, y, color = '#e7a13b') {
+    return `<g><rect x="${x - 4}" y="${y}" width="8" height="26" fill="${color}" stroke="#7a5b21" stroke-width="1.5"/><path d="M${x - 4} ${y} L${x} ${y - 9} L${x + 4} ${y} Z" fill="#f6d9a0" stroke="#7a5b21" stroke-width="1.5"/></g>`;
+  }
+  function chair(x, y) {
+    return `<g transform="translate(${x} ${y})" stroke="#7a5b21" stroke-width="2.5" stroke-linecap="round"><path d="M-8 6v10 M8 6v10" fill="none"/><rect x="-10" y="-14" width="20" height="15" rx="4" fill="#f2b879"/><rect x="-12" y="1" width="24" height="6" rx="2" fill="#d9a06b"/></g>`;
+  }
+  function numberBox(x, y, text, blank = false) {
+    return `<g><rect x="${x}" y="${y}" width="64" height="52" rx="10" fill="${blank ? '#fff' : '#eef4ea'}" stroke="#8aa089" stroke-width="2"/><text x="${x + 32}" y="${y + 34}" font-size="22" text-anchor="middle" fill="#213329">${text}</text></g>`;
+  }
+  const quantity = (value, unit, ...expressions) => ({ value, unit, expressions });
+  const analogBank = {
+    calc: [
+      { title: '凑十算一算', prompt: '看图想一想怎样凑成 10，再填得数：8＋5＝□。', checks: [{ value: 13 }],
+        figure: svgFigure(tenFrame(18, 20, 8) + tenFrame(218, 20, 5), 440, 150, '两个十格框：第一框 8 个圆，第二框 5 个圆'),
+        answer: '13。8＋2＝10，10＋3＝13。', hint: '8 还差 2 个凑成 10，把 5 分成 2 和 3。' },
+      { title: '看图列式', prompt: '树枝上原来有 5 只小鸟，又飞来 3 只。现在一共有几只？', checks: [quantity(8, '只', '5+3', '3+5')],
+        figure: svgFigure(`<path d="M20 128 Q210 144 400 116" fill="none" stroke="#8a6a2f" stroke-width="8" stroke-linecap="round"/>${[50, 95, 140, 185, 230].map((x, i) => bird(x, 108 + (i % 2) * 5)).join('')}${vBird(296, 62)}${vBird(338, 46)}${vBird(380, 64)}`, 440, 170, '树枝上有 5 只小鸟，又飞来 3 只小鸟'),
+        answer: '5＋3＝8（只）。', hint: '“又飞来”是把两部分合起来，用加法。' },
+      { title: '画图算减法', prompt: '9 个橙子，拿走 4 个，还剩几个？先看图再列式。', checks: [quantity(5, '个', '9-4')],
+        figure: svgFigure(dotRow(30, 82, 9, '#f0a04b', 15, 40) + [30, 70, 110, 150].map(x => cross(x, 82)).join(''), 430, 150, '9 个圆，其中 4 个被划掉'),
+        answer: '9－4＝5（个）。', hint: '从 9 个里去掉 4 个，剩下 5 个。' },
+      { title: '方框里填几', prompt: '□＋6－2＝13，方框里填几？', checks: [{ value: 9 }],
+        figure: svgFigure(numberBox(20, 27, '□', true) + numberBox(173, 27, '', true) + numberBox(326, 27, '13') +
+          '<path d="M95 53h65l-7 -5m7 5-7 5 M248 53h65l-7 -5m7 5-7 5" fill="none" stroke="#52745c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+          '<text x="127" y="42" font-size="19" text-anchor="middle" fill="#213329">＋6</text><text x="280" y="42" font-size="19" text-anchor="middle" fill="#213329">－2</text>',
+          410, 102, '从左到右：方框里的数加 6 得到中间的数，再减 2 得到 13。'),
+        answer: '9。', hint: '从 13 倒着算：13＋2＝15，15－6＝9。验算：9＋6－2＝13。' },
+      { title: '凑十再相加', prompt: '看图想一想怎样凑成 10，再填得数：9＋4＝□。', checks: [{ value: 13 }],
+        figure: svgFigure(tenFrame(18, 20, 9) + tenFrame(218, 20, 4), 440, 150, '两个十格框：第一框 9 个圆，第二框 4 个圆'),
+        answer: '13。9＋1＝10，10＋3＝13。', hint: '9 还差 1 个凑成 10，把 4 分成 1 和 3。' }
+    ],
+    reading: [
+      { title: '一共送了几张', prompt: '小南先送给同学 4 张贴纸，又送了 5 张。一共送了几张？', checks: [quantity(9, '张', '4+5', '5+4')],
+        figure: svgFigure(shapeRow(100, 58, 4, 'star', '#f2c14b', 17, 42) + shapeRow(100, 123, 5, 'star', '#f2c14b', 17, 42) +
+          '<text x="30" y="63" font-size="17" fill="#586359">第一次</text><text x="30" y="128" font-size="17" fill="#586359">第二次</text>', 320, 150, '两行五角星，上面 4 个，下面 5 个'),
+        answer: '4＋5＝9（张）。', hint: '问“一共送了几张”，把两次送的合起来。' },
+      { title: '盒子里还剩几支', prompt: '盒子里有 9 支铅笔，拿出了 3 支。盒子里还剩几支？', checks: [quantity(6, '支', '9-3')],
+        figure: svgFigure(`<rect x="20" y="20" width="350" height="64" rx="10" fill="#fff" stroke="#8aa089" stroke-width="2"/>
+          ${Array.from({ length: 9 }, (_, i) => pencil(51 + i * 36, 42) + (i >= 6 ? cross(51 + i * 36, 52) : '')).join('')}`, 390, 104, '一盒铅笔，最后 3 支被划掉，表示拿走。'),
+        answer: '9－3＝6（支）。', hint: '“拿出”是去掉，用减法。' },
+      { title: '每人一把够吗', prompt: '8 个小朋友要坐下来画画，教室里有 5 把椅子。每人一把，还缺几把？', checks: [quantity(3, '把', '8-5')],
+        figure: svgFigure(Array.from({ length: 8 }, (_, i) => face(42 + i * 44, 35) + (i < 5 ? chair(42 + i * 44, 87) : '')).join(''), 392, 118, '8 个小朋友，下面 5 把椅子'),
+        answer: '8－5＝3（把），还缺 3 把。', hint: '人比椅子多，缺的部分用减法。' },
+      { title: '又放进去几块', prompt: '盘子里有 6 块饼干，又放进去 4 块。现在盘子里有几块？', checks: [quantity(10, '块', '6+4', '4+6')],
+        figure: svgFigure(dotRow(90, 37, 6, '#c98a4b', 13, 36) + dotRow(90, 86, 4, '#c98a4b', 13, 36) +
+          '<text x="29" y="42" font-size="17" fill="#586359">原来</text><text x="29" y="91" font-size="17" fill="#586359">又放</text>', 310, 120, '两行圆点饼干，上面 6 块，下面 4 块'),
+        answer: '6＋4＝10（块）。', hint: '“又放进去”是增加，用加法。' },
+      { title: '还剩几个气球', prompt: '草地上有 11 个气球，飞走了 4 个。还剩几个？', checks: [quantity(7, '个', '11-4')],
+        figure: svgFigure(dotRow(30, 82, 11, '#e8764d', 14, 34) + [30, 64, 98, 132].map(x => cross(x, 82)).join(''), 420, 150, '11 个气球，其中 4 个被划掉'),
+        answer: '11－4＝7（个）。', hint: '“飞走”是去掉，用减法。' }
+    ],
+    numbers: [
+      { title: '几个十几个一', prompt: '15 是由几个十和几个一组成的？看图说一说。',
+        checks: [{ label: '有几个十', value: 1 }, { label: '有几个一', value: 5 }],
+        figure: svgFigure(tenFrame(18, 18, 10, '#6aa7d8') + dotRow(256, 60, 5, '#f0a04b', 12, 32), 420, 120, '一个满十格框，旁边有 5 个单独的圆'),
+        answer: '1 个十和 5 个一。', hint: '10 个凑成一捆是 1 个十，剩下 5 个是 5 个一。' },
+      { title: '按顺序填数', prompt: '看小火车，写出空白车厢里应该填的数。', checks: [{ value: 16 }],
+        figure: svgFigure(numberBox(22, 56, '14') + numberBox(112, 56, '15') + numberBox(202, 56, '□', true) + numberBox(292, 56, '17') + numberBox(382, 56, '18'), 470, 140, '数字小火车：14、15、方框、17、18'),
+        answer: '16。', hint: '从小到大，一个数比一个数大 1。' },
+      { title: '比一比', prompt: '看图比一比：17 和 14，哪个数大？', checks: [{ value: 17 }],
+        figure: svgFigure(dotRow(22, 44, 10, '#6aa7d8', 9, 20) + dotRow(22, 76, 7, '#6aa7d8', 9, 20) + dotRow(252, 44, 10, '#e7a13b', 9, 20) + dotRow(252, 76, 4, '#e7a13b', 9, 20) +
+          '<text x="112" y="116" font-size="20" text-anchor="middle" fill="#213329">17</text><text x="342" y="116" font-size="20" text-anchor="middle" fill="#213329">14</text>', 460, 132, '两组圆点，左边表示 17，右边表示 14'),
+        answer: '17 大。', hint: '十位都是 1，再比个位：7 比 4 大。' },
+      { title: '找邻居', prompt: '19 前面的一个数是几？后面的一个数是几？',
+        checks: [{ label: '前面的数', value: 18 }, { label: '后面的数', value: 20 }],
+        figure: svgFigure(numberBox(32, 25, '□', true) + numberBox(128, 25, '19') + numberBox(224, 25, '□', true), 320, 102, '三张数字卡片，中间是 19，两边留空'),
+        answer: '前面 18，后面 20。', hint: '前面的数比它小 1，后面的数比它大 1。' },
+      { title: '看数位写一写', prompt: '18 是由几个十和几个一组成的？看图说一说。',
+        checks: [{ label: '有几个十', value: 1 }, { label: '有几个一', value: 8 }],
+        figure: svgFigure(tenFrame(18, 18, 10, '#6aa7d8') + dotRow(256, 39, 4, '#f0a04b', 11, 38) + dotRow(256, 81, 4, '#f0a04b', 11, 38), 410, 120, '一个满十格框，旁边两行各有 4 个单独的圆'),
+        answer: '1 个十和 8 个一。', hint: '十位上是 1，表示 1 个十；个位上是 8，表示 8 个一。' }
+    ],
+    position: [
+      { title: '他们中间有几人', prompt: '小南排第 3，小北排第 9。他们中间有几人？', checks: [quantity(5, '人', '9-3-1', '9-4', '8-3', '8-4+1')],
+        figure: svgFigure([0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => face(44 + i * 42, 66, i === 2 ? '#f08a4b' : i === 8 ? '#6aa7d8' : '#f2b879')).join('') +
+          '<text x="128" y="122" font-size="12" text-anchor="middle" fill="#586359">小南 · 第3</text><text x="380" y="122" font-size="12" text-anchor="middle" fill="#586359">小北 · 第9</text>', 440, 145, '一排 9 个小朋友，第 3 个和第 9 个被标出'),
+        answer: '9－3－1＝5（人）。', hint: '从第 4 数到第 8，一共 5 人，两头都不数。' },
+      { title: '从左往右数', prompt: '从左往右数，★ 排第几？从右往左数呢？',
+        checks: [{ label: '从左往右排第几', value: 3 }, { label: '从右往左排第几', value: 3 }],
+        figure: svgFigure(shape(40, 78, 'circle', '#e7a13b') + shape(112, 78, 'triangle', '#6aa7d8') + shape(184, 78, 'star', '#f2c14b') + shape(256, 78, 'square', '#e8764d') + shape(328, 78, 'circle', '#9cbf6b') +
+          '<text x="40" y="126" font-size="12" text-anchor="middle" fill="#586359">左起第1</text><text x="328" y="126" font-size="12" text-anchor="middle" fill="#586359">右起第1</text>', 420, 145, '一排图形，中间是五角星'),
+        answer: '从左往右第 3 个，从右往左第 3 个。', hint: '先找到起点，再一一点数。' },
+      { title: '她排第几', prompt: '排队时，小云前面有 4 人。小云排第几？', checks: [{ value: 5 }],
+        figure: svgFigure([0, 1, 2, 3].map(i => face(42 + i * 44, 66, '#d8d0c2')).join('') + face(218, 66, '#f08a4b') +
+          '<text x="130" y="122" font-size="12" text-anchor="middle" fill="#586359">前面 4 人</text><text x="218" y="122" font-size="12" text-anchor="middle" fill="#586359">小云</text>', 360, 145, '小云前面有 4 个小朋友'),
+        answer: '第 5。', hint: '前面有 4 人，自己再数 1。' },
+      { title: '这排有几人', prompt: '从前往后数，小海排第 6；从后往前数，他排第 4。这排一共有几人？', checks: [quantity(9, '人', '6+4-1', '4+6-1', '6+3', '3+6', '5+4', '4+5')],
+        figure: svgFigure([0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => face(40 + i * 42, 66, i === 5 ? '#6aa7d8' : '#f2b879')).join('') +
+          '<text x="250" y="122" font-size="12" text-anchor="middle" fill="#586359">小海 · 前起第6，后起第4</text>', 440, 145, '一排 9 个小朋友，小海被标出'),
+        answer: '6＋4－1＝9（人）。', hint: '小海被数了两次，要减去 1。' },
+      { title: '她前面有几人', prompt: '从左边数，小方排第 5。她前面有几人？', checks: [quantity(4, '人', '5-1')],
+        figure: svgFigure([0, 1, 2, 3, 4].map(i => face(42 + i * 44, 66, i === 4 ? '#f08a4b' : '#d8d0c2')).join('') +
+          '<text x="218" y="122" font-size="12" text-anchor="middle" fill="#586359">小方 · 左起第5</text>', 360, 145, '一排 5 个小朋友，第 5 个被标出'),
+        answer: '4 人。', hint: '排第 5，说明前面有 5－1＝4 人。' }
+    ],
+    logic: [
+      { title: '图形算式', prompt: '△＋○＝8，△＋○＋○＝11。△ 和 ○ 各表示几？',
+        checks: [{ label: '△ 表示几', value: 5 }, { label: '○ 表示几', value: 3 }],
+        figure: svgFigure(`<g>${shape(52, 48, 'triangle', '#e7a13b')}<text x="88" y="56" font-size="20" text-anchor="middle" fill="#586359">＋</text>${shape(122, 48, 'circle', '#6aa7d8')}<text x="158" y="56" font-size="20" text-anchor="middle" fill="#586359">＝</text><text x="196" y="56" font-size="20" text-anchor="middle" fill="#213329">8</text></g><g>${shape(52, 104, 'triangle', '#e7a13b')}<text x="88" y="112" font-size="20" text-anchor="middle" fill="#586359">＋</text>${shape(122, 104, 'circle', '#6aa7d8')}<text x="158" y="112" font-size="20" text-anchor="middle" fill="#586359">＋</text>${shape(192, 104, 'circle', '#6aa7d8')}<text x="228" y="112" font-size="20" text-anchor="middle" fill="#586359">＝</text><text x="266" y="112" font-size="20" text-anchor="middle" fill="#213329">11</text></g>`, 340, 145, '两行图形算式'),
+        answer: '○＝3，△＝5。', hint: '第二行多了一个 ○：11－8＝3；再算 8－3＝5。' },
+      { title: '找规律接着填', prompt: '按顺序写出接下来的两个图形，可以写图形的名字。',
+        checks: [{ label: '第一个图形', value: ['圆形', '圆', '圆圈', '○', '◯', '●'] }, { label: '第二个图形', value: ['三角形', '三角', '△', '▲'] }],
+        figure: svgFigure(['circle', 'triangle', 'triangle', 'circle', 'triangle', 'triangle'].map((type, i) =>
+          shape(30 + i * 53, 45, type, type === 'circle' ? '#6aa7d8' : '#e7a13b', 15)).join('') +
+          '<rect x="331" y="29" width="34" height="32" rx="6" fill="#fff" stroke="#8aa089" stroke-width="2" stroke-dasharray="4 3"/><rect x="384" y="29" width="34" height="32" rx="6" fill="#fff" stroke="#8aa089" stroke-width="2" stroke-dasharray="4 3"/>',
+          432, 90, '圆形、三角形、三角形、圆形、三角形、三角形，后面有两个空格'),
+        answer: '○、△。', hint: '三个图形一组：○△△，重复出现。' },
+      { title: '谁多出来的', prompt: '▲＋●＝9，▲＋●＋▲＝13。▲ 和 ● 各表示几？',
+        checks: [{ label: '▲ 表示几', value: 4 }, { label: '● 表示几', value: 5 }],
+        figure: svgFigure(`<g>${shape(52, 48, 'triangle', '#f08a4b')}<text x="88" y="56" font-size="20" text-anchor="middle" fill="#586359">＋</text>${shape(122, 48, 'circle', '#6aa7d8')}<text x="158" y="56" font-size="20" text-anchor="middle" fill="#586359">＝</text><text x="196" y="56" font-size="20" text-anchor="middle" fill="#213329">9</text></g><g>${shape(52, 104, 'triangle', '#f08a4b')}<text x="88" y="112" font-size="20" text-anchor="middle" fill="#586359">＋</text>${shape(122, 104, 'circle', '#6aa7d8')}<text x="158" y="112" font-size="20" text-anchor="middle" fill="#586359">＋</text>${shape(192, 104, 'triangle', '#f08a4b')}<text x="228" y="112" font-size="20" text-anchor="middle" fill="#586359">＝</text><text x="266" y="112" font-size="20" text-anchor="middle" fill="#213329">13</text></g>`, 340, 145, '两行图形算式'),
+        answer: '▲＝4，●＝5。', hint: '第二行多了一个 ▲：13－9＝4；再算 9－4＝5。' },
+      { title: '换一换', prompt: '1 个西瓜可以换 2 个苹果。3 个西瓜可以换几个苹果？', checks: [quantity(6, '个', '2+2+2', '2×3', '3×2')],
+        figure: svgFigure(`<g><circle cx="52" cy="58" r="24" fill="#5f9e58" stroke="#2f6b38" stroke-width="2"/><path d="M42 46 Q52 40 62 46" fill="none" stroke="#2f6b38" stroke-width="2"/>${shape(128, 58, 'circle', '#e8764d', 14)}${shape(164, 58, 'circle', '#e8764d', 14)}<text x="88" y="110" font-size="13" text-anchor="middle" fill="#586359">1 换 2</text></g><g><circle cx="292" cy="52" r="22" fill="#5f9e58" stroke="#2f6b38" stroke-width="2"/><circle cx="340" cy="52" r="22" fill="#5f9e58" stroke="#2f6b38" stroke-width="2"/><circle cx="388" cy="52" r="22" fill="#5f9e58" stroke="#2f6b38" stroke-width="2"/><text x="340" y="96" font-size="13" text-anchor="middle" fill="#586359">3 个西瓜换几个苹果？</text></g>`, 460, 130, '左边一个西瓜换两个苹果，右边三个西瓜'),
+        answer: '2＋2＋2＝6（个）。', hint: '1 个换 2 个，3 个就换 3 个 2。' },
+      { title: '先求一个', prompt: '△＋△＝10，△＋○＝7。△ 和 ○ 各表示几？',
+        checks: [{ label: '△ 表示几', value: 5 }, { label: '○ 表示几', value: 2 }],
+        figure: svgFigure(`<g>${shape(52, 48, 'triangle', '#e7a13b')}<text x="88" y="56" font-size="20" text-anchor="middle" fill="#586359">＋</text>${shape(122, 48, 'triangle', '#e7a13b')}<text x="158" y="56" font-size="20" text-anchor="middle" fill="#586359">＝</text><text x="196" y="56" font-size="20" text-anchor="middle" fill="#213329">10</text></g><g>${shape(52, 104, 'triangle', '#e7a13b')}<text x="88" y="112" font-size="20" text-anchor="middle" fill="#586359">＋</text>${shape(122, 104, 'circle', '#6aa7d8')}<text x="158" y="112" font-size="20" text-anchor="middle" fill="#586359">＝</text><text x="196" y="112" font-size="20" text-anchor="middle" fill="#213329">7</text></g>`, 340, 145, '两行图形算式'),
+        answer: '△＝5，○＝2。', hint: '两个 △ 合起来是 10，先求一个 △ 是 5；再算 7－5＝2。' }
+    ]
+  };
+  const routes = { overview: '错题总览', garden: '知识园地', practice: '错题重练', extension: '举一反三', analysis: '错题分析', backup: '数据备份' };
   const fields = { title: 90, question: 1200, answer: 800, hint: 1000, source: 110, note: 280 };
   const maxRecords = 500;
   const paperPrefix = 'data:image/webp;base64,';
   const paperBudget = 1400000; // Keep inline pictures within the browser storage budget.
   const pageSize = 8;
-  const data = window.NOTEBOOK_DATA ?? { edition: 'demo', records: [] };
+  const data = window.NOTEBOOK_DATA ?? { edition: 'demo', versions: [] };
+  const learningSeed = window.NOTEBOOK_LEARNING ?? { app: 'little-math-notebook-learning', version: 1, states: {} };
   const local = data.edition === 'local';
-  const key = `little-math-notebook.${local ? 'local' : 'demo'}.v1`;
+  const key = `little-math-notebook.${local ? 'local' : 'demo'}.v2`;
+  const activeVersionKey = `${key}.activeVersion`;
+  const learningKey = `${key}.learning`;
   const main = document.getElementById('main-content');
   const dialog = document.getElementById('dialog');
   const dialogContent = document.getElementById('dialog-content');
@@ -89,67 +254,87 @@
     });
   }
 
-  function supplement(current, seed) {
-    const papers = new Map(seed.filter(item => item.paper).map(item => [item.id, item.paper]));
-    let count = 0;
-    const next = current.map(item => {
-      const paper = !item.paper && papers.get(item.id);
-      if (!paper) return item;
-      count++;
-      return { ...item, paper };
-    });
-    return { next, count };
+  function parseVersions() {
+    const fallback = Array.isArray(data.records) && data.records.length
+      ? [{ id: 'default', date: data.updated ?? today(), label: '全部错题', description: '', records: data.records }]
+      : [];
+    const source = Array.isArray(data.versions) && data.versions.length ? data.versions : fallback;
+    return source.map((version, index) => {
+      const records = validate(Array.isArray(version.records) ? version.records : []);
+      const fallbackDate = records[0]?.date ?? data.updated ?? today();
+      return {
+        id: typeof version.id === 'string' && version.id ? version.id : `version-${index + 1}`,
+        date: validDate(version.date) ? version.date : fallbackDate,
+        label: typeof version.label === 'string' && version.label ? version.label : shortDate(fallbackDate),
+        description: typeof version.description === 'string' ? version.description : '',
+        records
+      };
+    }).filter(version => version.records.length);
   }
 
-  function mergeBackup(current, incoming) {
-    const ids = new Set(current.map(item => item.id));
-    const missing = incoming.filter(item => !ids.has(item.id));
-    // A full real-question backup can replace untouched starter examples. Any
-    // existing work on examples and all user-created questions are retained.
-    const defaults = new Map(local ? [] : validate(data.records).map(item => [item.id, JSON.stringify(item)]));
-    const includesRealQuestions = incoming.some(item => !item.id.startsWith('demo-'));
-    const incomingIds = new Set(incoming.map(item => item.id));
-    const upgrade = supplement(current, incoming);
-    const kept = upgrade.next.filter(item => !includesRealQuestions || incomingIds.has(item.id) || defaults.get(item.id) !== JSON.stringify(item));
-    return { next: [...kept, ...missing], added: missing.length, pictures: upgrade.count, removedDemos: current.length - kept.length };
+  const versions = parseVersions();
+  const versionById = new Map(versions.map(version => [version.id, version]));
+  const latestVersionId = versions.length ? versions[versions.length - 1].id : 'default';
+
+  function validateStates(states) {
+    const result = {};
+    if (!states || typeof states !== 'object') return result;
+    for (const [id, state] of Object.entries(states)) {
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(id) || !state || typeof state !== 'object') continue;
+      const status = owns(statusText, state.status) ? state.status : 'pending';
+      const note = typeof state.note === 'string' ? state.note.trim().slice(0, fields.note) : '';
+      if (status !== 'pending' || note) result[id] = { status, note };
+    }
+    return result;
+  }
+
+  function loadActiveVersion() {
+    try {
+      const saved = localStorage.getItem(activeVersionKey);
+      if (versionById.has(saved)) return saved;
+    } catch {}
+    return latestVersionId;
+  }
+
+  function loadLearning() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(learningKey));
+      if (saved && typeof saved === 'object') return validateStates(saved.states ?? saved);
+    } catch {}
+    return validateStates(learningSeed.states ?? learningSeed);
   }
 
   let storageError = '';
-  function load() {
-    const seed = validate(data.records);
-    let current = seed;
-    try {
-      const saved = localStorage.getItem(key);
-      const archiveKey = local && validDate(data.backfillBefore) ? `${key}.archive-before-${data.backfillBefore}` : '';
-      const needsArchive = archiveKey && localStorage.getItem(archiveKey) === null;
-      if (saved !== null) {
-        current = validate(JSON.parse(saved));
-        const upgrade = local ? supplement(current, seed) : { count: 0 };
-        let next = upgrade.next ?? current;
-        let changed = upgrade.count > 0;
-        if (needsArchive) {
-          const kept = next.filter(item => item.date >= data.backfillBefore);
-          const archived = next.filter(item => item.date < data.backfillBefore);
-          localStorage.setItem(archiveKey, JSON.stringify(archived));
-          changed = changed || archived.length > 0;
-          next = kept;
-        }
-        current = next;
-        if (!changed) return current;
-      } else if (needsArchive) {
-        localStorage.setItem(archiveKey, JSON.stringify([]));
-      }
-      localStorage.setItem(key, JSON.stringify(current));
-    } catch {
-      storageError = '无法读取或写入本地存储。本次修改仅在当前页面有效，请在关闭前导出备份。';
-    }
-    return current;
+  let activeVersion = loadActiveVersion();
+  let pendingVersion = activeVersion;
+  let learning = loadLearning();
+
+  function applyLearning(record) {
+    const state = learning[record.id];
+    return { ...record, status: state?.status ?? 'pending', note: state?.note ?? '' };
   }
 
-  let records = load();
+  function currentRecords() {
+    const version = versionById.get(activeVersion);
+    return (version?.records ?? []).map(applyLearning);
+  }
+
+  let records = currentRecords();
+
+  function persist() {
+    records = currentRecords();
+    try {
+      localStorage.setItem(activeVersionKey, activeVersion);
+      localStorage.setItem(learningKey, JSON.stringify({ app: 'little-math-notebook-learning', version: 1, states: learning }));
+    } catch {
+      storageError = '本地存储写入失败。本次修改仅在当前页面有效，请在关闭前导出学习数据。';
+    }
+  }
+
   let route;
   let filters = { status: 'all', q: '', category: 'all', limit: pageSize };
   let practice = null;
+  let extension = null;
   let modalTrigger;
   let toastTimer;
 
@@ -161,13 +346,17 @@
     toastTimer = setTimeout(() => box.classList.remove('visible'), 3200);
   }
 
-  function save(next, message) {
-    records = next;
-    if (!storageError) {
-      try { localStorage.setItem(key, JSON.stringify(next)); }
-      catch { storageError = '本地存储写入失败。本次修改仅在当前页面有效，请在关闭前导出备份。'; }
-    }
-    toast(storageError ? `${message}（当前页面，建议立即导出备份）` : message);
+  function saveLearning(next, message) {
+    learning = next;
+    persist();
+    toast(storageError ? `${message}（当前页面，建议立即导出学习数据）` : message);
+  }
+
+  function saveActiveVersion(id, message) {
+    activeVersion = id;
+    pendingVersion = id;
+    persist();
+    toast(storageError ? `${message}（当前页面）` : message);
   }
 
   function counts(items = records) {
@@ -221,7 +410,7 @@
       <img class="hero-art" src="notebook.svg" alt="" width="394" height="240">
       <div class="hero-copy"><span class="eyebrow">${icon('leaf')} 一年级上学期 · 数学</span>
         <h1 id="hero-title">数学错题本</h1><p>把做错的题弄明白，下次就做对。</p>
-        <div class="hero-actions"><button class="button primary" data-action="add">${icon('plus')}录入错题</button><button class="button ghost" data-action="start">${icon('play')}开始复习</button></div>
+        <div class="hero-actions"><button class="button primary" data-action="start">${icon('play')}开始复习</button><a class="button ghost" href="#backup">${icon('box')}数据备份</a></div>
       </div>
     </section>
     ${stats()}
@@ -254,8 +443,6 @@
       <div class="button-row">
         ${verified ? `<button class="button primary" data-action="start-one" data-key="${item.id}">${icon('pen')}重做这题</button>` : `<button class="button primary" data-action="confirm-one" data-key="${item.id}">${icon('check')}确认收录</button>`}
         <button class="button" data-action="show-row" aria-expanded="${solved}">${icon('eye')}${solved ? '收起解析' : '查看解析'}</button>
-        <button class="button" data-action="edit" data-key="${item.id}">编辑</button>
-        <button class="button danger" data-action="delete" data-key="${item.id}">删除</button>
       </div>
     </div></details>`;
   }
@@ -294,26 +481,43 @@
     </div>`;
   }
 
+  function versionRow(version) {
+    const selected = pendingVersion === version.id;
+    const active = activeVersion === version.id;
+    return `<label class="version-item${selected ? ' selected' : ''}${active ? ' active' : ''}">
+      <input type="radio" name="notebook-version" data-action="select-version" data-key="${version.id}"${selected ? ' checked' : ''}>
+      <span class="version-copy"><strong>${esc(version.label)}</strong><small>${esc(version.description) || `${shortDate(version.date)} · ${version.records.length} 道`}</small></span>
+      <span class="version-count">${version.records.length} 道${active ? ' · 当前生效' : ''}</span>
+    </label>`;
+  }
+
   function backup() {
-    return pageHeading('数据备份', '记录只保存在当前浏览器和网址下，不需要注册，也不会自动上传。', 'box') + `<div class="panel">
-      <h2>导出备份</h2><p>当前共有 ${records.length} 道题，其中 ${records.filter(item => item.paper).length} 道带原题图。导出的文件包含图片、题目、答案和掌握状态，请妥善保管。</p>
-      <div class="button-row"><button class="button primary" data-action="export">${icon('download')}导出 JSON</button></div>
-    </div><form class="panel" id="import-form">
-      <h2>导入备份</h2><p id="import-instructions" class="backup-note">选择 JSON 备份。建议合并：补入缺题和原题图，保留当前题目和掌握状态。只有要恢复成某份备份时才选择替换。</p>
-      <div class="button-row"><input class="import-file" type="file" name="file" aria-label="选择错题本备份" aria-describedby="import-instructions" accept=".json,application/json" required>
-      <button class="button" type="submit">${icon('upload')}读取备份</button></div><p class="error" role="alert" hidden></p>
+    const active = versionById.get(activeVersion);
+    return pageHeading('数据备份', '错题数据按版本管理；学习状态单独保存，切换版本不会改动已学会的记录。', 'box') + `<div class="panel">
+      <h2>错题数据版本</h2><p>每个版本都是该日期之前的完整错题快照。勾选要启用的版本，点击「生效」后，它就成为当前错题抽屉的版本。</p>
+      <div class="version-list">${versions.map(versionRow).join('')}</div>
+      <div class="button-row"><button class="button primary" data-action="apply-version"${pendingVersion === activeVersion ? ' disabled' : ''}>${icon('check')}生效</button></div>
+      <p class="backup-note">当前生效：${active ? `${esc(active.label)} · ${active.records.length} 道` : '无'}。错题版本本身不会被浏览器修改。</p>
+    </div><div class="panel">
+      <h2>本地学习数据</h2><p>单独记录每道题「待复习 / 已掌握 / 待核对」。已学会的状态会一直保留；切换版本时只更新错题数据，不改动这里。</p>
+      <div class="button-row"><button class="button primary" data-action="export-learning">${icon('download')}导出学习数据 JSON</button></div>
+    </div><form class="panel" id="learning-import-form">
+      <h2>导入学习数据</h2><p id="learning-import-instructions" class="backup-note">选择之前导出的「学习数据 JSON」。导入采用合并：已学会的状态不会被覆盖。</p>
+      <div class="button-row"><input class="import-file" type="file" name="file" aria-label="选择学习数据备份" aria-describedby="learning-import-instructions" accept=".json,application/json" required>
+      <button class="button" type="submit">${icon('upload')}读取学习数据</button></div><p class="error" role="alert" hidden></p>
     </form>`;
   }
 
   function practiceView() {
     const heading = pageHeading('错题重练', '先自己做一遍，再看答案。能说清怎么想，就标记掌握。', 'pen');
+    const cta = extensionCta();
     const mode = practice.mode;
     const item = mode === 'sample' ? byTopic[practice.ids[practice.index]] : records.find(r => r.id === practice.ids[practice.index]);
     if (!item) {
       const hasSession = practice.ids.length > 0;
       return heading + `<div class="panel practice-shell"><h2>${hasSession ? '这一轮练完啦！' : '暂时没有待复习的题'}</h2>
         <p>${hasSession ? `这一轮已完成 ${practice.finished} 道。${mode === 'sample' ? '同类练习不会改动错题掌握状态。' : '没掌握的题会留到下一轮。'}` : '可以从知识园地挑一道同类题，也可以先录入错题。'}</p>
-        <div class="button-row">${counts().pending ? `<button class="button primary" data-action="start">${icon('play')}开始新一轮</button>` : ''}<a class="button" href="#overview">${icon('left')}返回错题总览</a><a class="button" href="#garden">去知识园地</a></div></div>`;
+        <div class="button-row">${counts().pending ? `<button class="button primary" data-action="start">${icon('play')}开始新一轮</button>` : ''}<a class="button" href="#overview">${icon('left')}返回错题总览</a><a class="button" href="#garden">去知识园地</a></div></div>${cta}`;
     }
     return heading + `<div class="panel practice-shell">
       <div class="practice-head">${tag(mode === 'sample' ? item.id : item.category)}<span>${mode === 'sample' ? '同类练习' : '错题'} · 第 ${practice.index + 1} / ${practice.ids.length} 道</span></div>
@@ -324,7 +528,105 @@
         : mode === 'sample' ? `<button class="button primary" data-action="next-sample">${icon('check')}完成这题</button>`
           : `<button class="button primary" data-action="mark" data-key="mastered">${icon('check')}标记已掌握</button><button class="button" data-action="mark" data-key="pending">${icon('clock')}继续巩固</button>`}
         <button class="text-link" data-action="skip">${icon('arrow')}跳过这题</button>
-      </div></div>`;
+      </div></div>${cta}`;
+  }
+
+  function wrongTopics() {
+    return topics.filter(topic => records.some(item => item.category === topic.id && item.status !== 'mastered'));
+  }
+
+  function extensionCta() {
+    const wrong = wrongTopics();
+    return `<section class="panel extension-cta"><div class="extension-cta-copy"><span class="stat-icon amber">${icon('spark')}</span>
+      <div><h2>举一反三</h2><p>${wrong.length
+        ? `针对 ${wrong.map(topic => topic.label).join('、')} 再出几道新题，每道题都可以看图作答。`
+        : '还没有待复习的错题。先把错题状态改为「待复习」，就能生成举一反三练习。'}</p></div></div>
+      <div class="button-row"><button class="button primary" data-action="start-extension">${icon('play')}去举一反三</button></div></section>`;
+  }
+
+  function newExtension(wrong = wrongTopics()) {
+    const seed = extension ? extension.seed + 1 : Math.floor(Math.random() * 1000000000);
+    const perTopic = wrong.length === 1 ? 4 : wrong.length === 2 ? 3 : wrong.length === 3 ? 2 : 1;
+    const questions = [];
+    for (const topic of wrong) {
+      const bank = analogBank[topic.id];
+      const offset = (seed + topic.id.length * 37) % bank.length;
+      for (let i = 0; i < Math.min(perTopic, bank.length); i++) {
+        const item = bank[(offset + i) % bank.length];
+        questions.push({ ...item, topicId: topic.id, responses: item.checks.map(() => ''), result: '' });
+      }
+    }
+    extension = { seed, wrong, questions };
+  }
+
+  const extensionFeedback = {
+    '': '', empty: '还有答案没填，填好再提交。', correct: '答对啦！', incorrect: '还不对，再想一想。改好可以再提交。'
+  };
+
+  function isCorrectResponse(response, check) {
+    const text = response.normalize('NFKC').trim().replace(/[。.!！]+$/u, '').trim();
+    if (Array.isArray(check.value)) return check.value.includes(text);
+    const isNumber = value => /^\d+$/.test(value) && Number(value) === check.value;
+    if (!check.unit) return isNumber(text);
+
+    const expression = text.replace(/^答:\s*/u, '').replace(/\s+/g, '').replace(/[−–]/g, '-').replace(/[xX*]/g, '×');
+    const isQuantity = value => isNumber(value.replace(new RegExp(`(?:${check.unit}|\\(${check.unit}\\))$`, 'u'), ''));
+    const sides = expression.split('=');
+    if (sides.length === 1) return isQuantity(expression) || check.expressions.includes(expression);
+    if (sides.length !== 2) return false;
+    const [left, right] = sides;
+    return (check.expressions.includes(left) && isQuantity(right)) || (check.expressions.includes(right) && isQuantity(left));
+  }
+
+  function extensionQuestion(question, index) {
+    const fields = question.checks.map((check, part) => {
+      const id = `extension-response-${index}-${part}`;
+      const numeric = typeof check.value === 'number' && !check.unit;
+      const placeholder = numeric ? '填数字' : check.unit ? '填数字或算式' : '填图形名称';
+      return `<div class="extension-field"><label for="${id}">${check.label ?? '我的答案'}</label>
+        <input id="${id}" class="extension-response" type="text"${numeric ? ' inputmode="numeric"' : ''}
+          aria-describedby="extension-prompt-${index}" autocomplete="off" maxlength="${numeric ? 3 : 80}"
+          placeholder="${placeholder}" value="${esc(question.responses[part])}"><span class="answer-line" aria-hidden="true"></span></div>`;
+    }).join('');
+    return `<article class="panel extension-card"><div class="extension-head"><span class="extension-num">${String(index + 1).padStart(2, '0')}</span>${tag(question.topicId)}<strong>${esc(question.title)}</strong></div>
+      <p class="extension-prompt" id="extension-prompt-${index}">${esc(question.prompt)}</p>
+      <figure class="figure-box">${question.figure}</figure>
+      <form class="extension-work" data-extension-question="${index}">
+        ${question.checks.length === 1 ? fields : `<fieldset><legend>我的答案</legend><div class="extension-fields">${fields}</div></fieldset>`}
+        <div class="extension-submit"><button class="button primary" type="submit">${icon('check')}提交答案</button>
+          <p class="extension-feedback" role="status" data-result="${question.result}">${extensionFeedback[question.result]}</p></div>
+      </form>
+      <details class="extension-answer"><summary>看答案与思路</summary><div class="answer-block"><strong>参考答案</strong><p>${esc(question.answer)}</p><p>怎么想：${esc(question.hint)}</p></div></details>
+    </article>`;
+  }
+
+  function updateExtensionResult(form, submitted) {
+    const question = extension?.questions[form.dataset.extensionQuestion];
+    if (!question) return;
+    const inputs = [...form.querySelectorAll('.extension-response')];
+    question.responses = inputs.map(input => input.value);
+    const empty = submitted && inputs.find(input => !input.value.trim());
+    if (!submitted) question.result = '';
+    else if (empty) question.result = 'empty';
+    else question.result = question.checks.every((check, i) => isCorrectResponse(question.responses[i], check)) ? 'correct' : 'incorrect';
+    const feedback = $('.extension-feedback', form);
+    feedback.dataset.result = question.result;
+    feedback.textContent = extensionFeedback[question.result];
+    if (empty) empty.focus();
+  }
+
+  function extensionView() {
+    const wrong = wrongTopics();
+    if (!extension || wrong.length !== extension.wrong.length || wrong.some((topic, i) => topic !== extension.wrong[i])) newExtension(wrong);
+    const heading = pageHeading('举一反三', '先看图想一想，把答案写在每道题下面。', 'spark');
+    if (!extension.questions.length) {
+      return heading + `<div class="panel"><h2>暂时没有可举一反三的错题</h2>
+        <p>把错题状态改为「待复习」后，这里会自动按错的知识点生成新题。</p>
+        <div class="button-row"><a class="button" href="#overview">${icon('left')}返回错题总览</a><a class="button" href="#practice">去错题重练</a></div></div>`;
+    }
+    return heading + `<div class="panel extension-tools"><div class="extension-summary"><strong>本次针对</strong><span class="chips">${extension.wrong.map(topic => `<span class="chip ${topic.tone}">${topic.label}</span>`).join('')}</span><p>共 ${extension.questions.length} 道题。答案随本轮暂存，重新出题会清空本轮作答。</p></div>
+      <div class="button-row"><button class="button" data-action="extension-refresh">${icon('spark')}重新出题</button><button class="button" data-action="extension-print">${icon('download')}打印 / 存为 PDF</button></div></div>
+      <div class="extension-list">${extension.questions.map(extensionQuestion).join('')}</div>`;
   }
 
   function newPractice(ids, mode = 'review') {
@@ -349,7 +651,7 @@
     each('[data-route]', link => link.dataset.route === name ? link.setAttribute('aria-current', 'page') : link.removeAttribute('aria-current'));
     if (name === 'practice' && !practice) newPractice();
     main.innerHTML = (storageError ? `<div class="storage-alert" role="alert">${esc(storageError)}</div>` : '')
-      + ({ overview, garden, practice: practiceView, analysis, backup })[name]();
+      + ({ overview, garden, practice: practiceView, extension: extensionView, analysis, backup })[name]();
     if (name === 'overview') renderList();
   }
 
@@ -392,59 +694,31 @@
       <p class="form-note">放大后可上下、左右滑动查看完整题图。</p>`, trigger, true);
   }
 
-  function edit(item) {
-    if (!item && records.length >= maxRecords) { toast(`已达到 ${maxRecords} 道题上限，请先备份并整理。`); return; }
-    modal(item ? '编辑错题' : '录入错题', `<form id="record-form" class="record-form" data-key="${item?.id ?? ''}">
-      <label class="form-field">题目标题<input name="title" maxlength="90" required autofocus value="${esc(item?.title)}" placeholder="例如：还有几个没找到？"></label>
-      <div class="field-row"><label class="form-field">考点<span class="select-shell"><select name="category">${categoryOptions(item?.category ?? filters.category)}</select>${icon('down')}</span></label>
-      <label class="form-field">记录日期<input type="date" name="date" required value="${item?.date ?? today()}"></label></div>
-      <label class="form-field">题干<textarea name="question" maxlength="1200" rows="2" required>${esc(item?.question)}</textarea></label>
-      <label class="form-field">参考答案<textarea name="answer" maxlength="800" rows="2" required>${esc(item?.answer)}</textarea></label>
-      <label class="form-field">错因或解题提示（选填）<textarea name="hint" maxlength="1000" rows="2">${esc(item?.hint)}</textarea></label>
-      <label class="form-field">来源（选填）<input name="source" maxlength="110" value="${esc(item?.source)}" placeholder="例如：课堂练习，第 3 题"></label>
-      ${item ? `<label class="form-field">状态<span class="select-shell"><select name="status">${Object.entries(statusText).map(([id, text]) => `<option value="${id}"${id === item.status ? ' selected' : ''}>${text}</option>`).join('')}</select>${icon('down')}</span></label>` : ''}
-      <p class="form-note">学习记录仅保存在这个浏览器。建议定期到「数据备份」导出。</p><p class="error" role="alert" hidden></p>
-      <div class="button-row"><button class="button primary" type="submit">${icon('check')}保存错题</button><button class="button" type="button" data-action="close">取消</button></div>
-    </form>`);
-  }
-
   function topicModal(topic) {
     modal(topic.title, `<p>${topic.description}</p><ol class="topic-steps">${topic.steps.map(([title, text]) => `<li><strong>${title}：</strong>${text}</li>`).join('')}</ol>
       <div class="button-row"><button class="button primary" data-action="sample" data-key="${topic.id}">${icon('pen')}做一道同类题</button>
       <button class="button" data-action="filter-category" data-key="${topic.id}">${icon('list')}查看相关错题</button></div>`);
   }
 
-  function confirmModal(title, question, commit, danger = false) {
-    modal(title, `<p class="long-text">${esc(question)}</p><div class="button-row">
-      <button class="button" data-action="close" autofocus>取消</button><button id="confirm-button" class="button ${danger ? 'danger' : 'primary'}">${danger ? '确认删除' : '确认替换'}</button></div>`);
-    $('#confirm-button').addEventListener('click', () => { dialog.close(); commit(); });
-  }
-
   function setStatus(id, status) {
-    save(records.map(item => item.id === id ? { ...item, status, note: '' } : item),
-      status === 'mastered' ? '已标记为掌握' : '已加入待复习');
+    const next = { ...learning };
+    if (status === 'pending' || status === 'mastered') next[id] = { status, note: '' };
+    else next[id] = { status, note: next[id]?.note ?? '' };
+    saveLearning(next, status === 'mastered' ? '已标记为掌握' : status === 'verify' ? '已标记为待核对' : '已加入待复习');
   }
 
-  function exportBackup() {
-    const blob = new Blob([JSON.stringify({ app: 'little-math-notebook', version: 1, records }, null, 2)], { type: 'application/json;charset=utf-8' });
+  function exportLearning() {
+    const payload = { app: 'little-math-notebook-learning', version: 1, updated: today(), states: learning };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `数学错题本备份-${today()}.json`;
+    link.download = `数学错题本学习数据-${today()}.json`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   const actions = {
-    add: () => edit(),
-    edit: id => { const item = records.find(r => r.id === id); if (item) edit(item); },
-    delete: id => {
-      const item = records.find(r => r.id === id);
-      if (item) confirmModal('删除这道错题？', `「${item.title}」将从这里移除，删除后不能在网页内撤销。`, () => {
-        save(records.filter(r => r.id !== id), '错题已删除');
-        renderRoute('overview');
-      }, true);
-    },
     close: () => dialog.close(),
     start: () => { newPractice(); if (route === 'practice') renderRoute(route); else go('practice'); },
     'start-one': id => { newPractice([id]); go('practice'); },
@@ -464,6 +738,9 @@
     },
     topic: id => topicModal(byTopic[id]),
     sample: id => { dialog.close(); newPractice([id], 'sample'); go('practice'); },
+    'start-extension': () => go('extension'),
+    'extension-refresh': () => { newExtension(); renderRoute('extension'); $('[data-action="extension-refresh"]')?.focus(); },
+    'extension-print': () => window.print(),
     reveal: () => {
       practice.revealed = true;
       renderRoute('practice');
@@ -483,7 +760,13 @@
       renderList();
       document.querySelectorAll('#record-list .record > summary')[index]?.focus({ preventScroll: true });
     },
-    export: exportBackup
+    'export-learning': exportLearning,
+    'apply-version': () => {
+      const version = versionById.get(pendingVersion);
+      if (!version || version.id === activeVersion) return;
+      saveActiveVersion(version.id, `已切换到「${version.label}」`);
+      renderRoute('backup');
+    }
   };
 
   document.addEventListener('click', event => {
@@ -494,9 +777,14 @@
   document.addEventListener('input', event => {
     if (event.target.id === 'query') { filters.q = event.target.value; filters.limit = pageSize; renderList(); }
     if (event.target.id === 'attempt' && practice) practice.response = event.target.value;
+    if (route === 'extension' && event.target.matches('.extension-response')) updateExtensionResult(event.target.form, false);
   });
   document.addEventListener('change', event => {
     if (event.target.id === 'category') { filters.category = event.target.value; filters.limit = pageSize; renderList(); }
+    if (event.target.dataset.action === 'select-version') {
+      pendingVersion = event.target.dataset.key;
+      renderRoute('backup');
+    }
   });
 
   function showError(form, error) {
@@ -505,60 +793,39 @@
     node.hidden = false;
   }
 
+  function mergeLearning(current, incoming) {
+    const priority = { pending: 0, verify: 1, mastered: 2 };
+    const result = { ...current };
+    for (const [id, state] of Object.entries(incoming)) {
+      const previous = result[id];
+      if (!previous) { result[id] = state; continue; }
+      const rank = status => priority[status] ?? 0;
+      if (rank(state.status) > rank(previous.status)) result[id] = state;
+      else if (rank(state.status) === rank(previous.status) && state.note && !previous.note) result[id] = { ...previous, note: state.note };
+    }
+    return result;
+  }
+
   document.addEventListener('submit', async event => {
     const form = event.target;
-    if (form.id === 'record-form') {
+    if (route === 'extension' && form.matches('.extension-work')) {
       event.preventDefault();
-      try {
-        const values = Object.fromEntries(new FormData(form));
-        const previous = records.find(item => item.id === form.dataset.key);
-        const id = previous?.id ?? `entry-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-        const updated = { ...values, id, paper: previous?.paper, note: values.status === 'verify' ? previous?.note : '' };
-        const next = validate(previous ? records.map(r => r.id === id ? updated : r) : [updated, ...records]);
-        save(next, previous ? '错题已更新' : '已录入错题');
-        dialog.close();
-        const index = ordered().findIndex(r => r.id === id);
-        filters = { status: 'all', q: '', category: 'all', limit: pageSize * Math.ceil((index + 1) / pageSize) };
-        renderRoute('overview');
-        const row = $(`details[data-record="${id}"]`);
-        if (row) { row.open = true; $('summary', row).focus(); }
-        else $('#list-heading').scrollIntoView();
-      } catch (error) { showError(form, error); }
-    } else if (form.id === 'import-form') {
+      updateExtensionResult(form, true);
+      return;
+    }
+    if (form.id === 'learning-import-form') {
       event.preventDefault();
       try {
         const file = form.elements.file.files[0];
-        if (!file || file.size > 8 * 1024 * 1024) throw new Error('请选择 8 MB 以内的错题本备份文件。');
+        if (!file || file.size > 2 * 1024 * 1024) throw new Error('请选择 2 MB 以内的学习数据 JSON。');
         const imported = JSON.parse(await file.text());
-        if (imported?.app !== 'little-math-notebook' || imported.version !== 1) throw new Error('这不是此错题本导出的备份。');
-        const next = validate(imported.records);
+        if (imported?.app !== 'little-math-notebook-learning') throw new Error('这不是此错题本导出的学习数据。');
+        const incoming = validateStates(imported.states ?? imported);
         if (!form.isConnected) return;
         $('.error', form).hidden = true;
-        const update = (result, message) => {
-          practice = null;
-          save(result, message);
-          renderRoute('backup');
-        };
-        const merged = mergeBackup(records, next);
-        const difference = `补入 ${merged.added} 道缺题，给 ${merged.pictures} 道已有题补图`;
-        const mergeLabel = !merged.added && merged.pictures ? '仅补充原题图' : '合并并保留进度';
-        modal('选择导入方式', `<p>合并后共有 ${merged.next.length} 道：${difference}，保留已有题的修改和掌握状态。</p>
-          ${merged.removedDemos ? `<p class="form-note">同时移除 ${merged.removedDemos} 道未改动的默认示例。</p>` : ''}
-          <p class="form-note">如选择替换，当前的 ${records.length} 道题及进度将全部改为备份中的 ${next.length} 道。</p>
-          <div class="button-row"><button class="button primary" id="merge-backup">${mergeLabel}</button>
-            <button class="button" id="replace-backup">替换全部记录</button><button class="button" data-action="close">取消</button></div>`);
-        $('#merge-backup').addEventListener('click', () => {
-          try {
-            const result = validate(merged.next);
-            dialog.close();
-            update(result, merged.added || merged.pictures ? `已${difference}，进度不变` : '没有缺失的题目或题图');
-          } catch (error) {
-            dialog.close();
-            showError(form, error);
-          }
-        });
-        $('#replace-backup').addEventListener('click', () => confirmModal('替换全部记录？', '这会替换你现有的错题和掌握状态。请确认已导出需要保留的内容。', () => update(next, `已导入 ${next.length} 道错题`)));
-      } catch (error) { showError(form, error instanceof SyntaxError ? new Error('无法读取 JSON，请选择有效的备份文件。') : error); }
+        saveLearning(mergeLearning(learning, incoming), `已合并 ${Object.keys(incoming).length} 条学习状态`);
+        renderRoute('backup');
+      } catch (error) { showError(form, error instanceof SyntaxError ? new Error('无法读取 JSON，请选择有效的学习数据文件。') : error); }
     }
   });
 
