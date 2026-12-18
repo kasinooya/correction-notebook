@@ -14,6 +14,6 @@ runInNewContext(readFileSync(new URL('records.js', directory), 'utf8'), { window
 const data = window.NOTEBOOK_DATA;
 assert(data?.edition === 'demo' && Array.isArray(data.records) && data.records.length > 0,
   '只允许发布演示数据');
-assert(data.records.every(record => record.id.startsWith('demo-') && record.source === '原创示例'),
-  '发布数据必须为原创示例');
+assert(data.records.every(record => record.id.startsWith('demo-') && record.source === '原创示例' && !Object.hasOwn(record, 'paper')),
+  '发布数据必须为原创示例，且不能包含原题图');
 console.log(`检查通过：6 个静态文件，${data.records.length} 道原创示例。`);

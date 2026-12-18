@@ -28,6 +28,8 @@
   const routes = { overview: '错题总览', garden: '知识园地', practice: '错题重练', analysis: '错题分析', backup: '数据备份' };
   const fields = { title: 90, question: 1200, answer: 800, hint: 1000, source: 110, note: 280 };
   const maxRecords = 500;
+  const paperPrefix = 'data:image/webp;base64,';
+  const paperBudget = 1400000; // Keep inline pictures within the browser storage budget.
   const pageSize = 8;
   const data = window.NOTEBOOK_DATA ?? { edition: 'demo', records: [] };
   const local = data.edition === 'local';
@@ -48,9 +50,23 @@
     return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
   };
 
+  function validatePaper(paper, fail) {
+    if (!paper || typeof paper !== 'object' || typeof paper.src !== 'string' || !paper.src.startsWith(paperPrefix)
+        || paper.src.length > 150000 || ![paper.width, paper.height].every(size => Number.isInteger(size) && size > 0 && size <= 2500)
+        || !Number.isInteger(paper.page) || paper.page < 1 || paper.page > 999
+        || typeof paper.text !== 'string' || !paper.text.trim() || paper.text.length > 1200
+        || typeof (paper.scope ?? '') !== 'string' || (paper.scope ?? '').length > 280) fail();
+    const contents = paper.src.slice(paperPrefix.length);
+    if (contents.length < 20 || contents.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(contents)) fail();
+    const header = atob(contents.slice(0, 16));
+    if (header.slice(0, 4) !== 'RIFF' || header.slice(8, 12) !== 'WEBP') fail();
+    return { src: paper.src, width: paper.width, height: paper.height, page: paper.page, text: paper.text.trim(), scope: (paper.scope ?? '').trim() };
+  }
+
   function validate(input) {
     if (!Array.isArray(input) || input.length > maxRecords) throw new Error(`最多保存 ${maxRecords} 道题。`);
     const ids = new Set();
+    let paperSize = 0;
     return input.map((item, index) => {
       const fail = () => { throw new Error(`第 ${index + 1} 道题格式不正确。`); };
       if (!item || typeof item !== 'object' || typeof item.id !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(item.id)
@@ -64,20 +80,44 @@
         if (typeof raw !== 'string' || raw.length > limit || (['title', 'question', 'answer'].includes(name) && !raw.trim())) fail();
         record[name] = raw.trim();
       }
+      if (item.paper != null) {
+        record.paper = validatePaper(item.paper, () => { throw new Error(`第 ${index + 1} 道题的原题图格式不正确。`); });
+        paperSize += record.paper.src.length;
+        if (paperSize > paperBudget) throw new Error('原题图总大小超出本地保存上限。');
+      }
       return record;
     });
   }
 
+  function supplement(current, seed) {
+    const papers = new Map(seed.filter(item => item.paper).map(item => [item.id, item.paper]));
+    let count = 0;
+    const next = current.map(item => {
+      const paper = !item.paper && papers.get(item.id);
+      if (!paper) return item;
+      count++;
+      return { ...item, paper };
+    });
+    return { next, count };
+  }
+
   let storageError = '';
   function load() {
+    const seed = validate(data.records);
+    let current = seed;
     try {
       const saved = localStorage.getItem(key);
-      if (saved !== null) return validate(JSON.parse(saved));
-      localStorage.setItem(key, JSON.stringify(validate(data.records)));
+      if (saved !== null) {
+        current = validate(JSON.parse(saved));
+        const upgrade = local ? supplement(current, seed) : { count: 0 };
+        if (!upgrade.count) return current;
+        current = validate(upgrade.next);
+      }
+      localStorage.setItem(key, JSON.stringify(current));
     } catch {
       storageError = '无法读取或写入本地存储。本次修改仅在当前页面有效，请在关闭前导出备份。';
     }
-    return validate(data.records);
+    return current;
   }
 
   let records = load();
@@ -117,6 +157,18 @@
   const tag = id => `<span class="tag ${byTopic[id].tone}">${byTopic[id].label}</span>`;
   const sectionTitle = (title, glyph, id) => `<div class="section-title"><span class="heading-icon sage">${icon(glyph)}</span><h2 id="${id}">${title}</h2></div>`;
   const pageHeading = (title, desc, glyph) => `<header class="page-heading"><span class="eyebrow">${icon(glyph)}一年级上学期</span><h1>${title}</h1><p>${desc}</p></header>`;
+  const paperImage = (item, lazy = false) => `<img class="paper-image" src="${item.paper.src}" width="${item.paper.width}" height="${item.paper.height}" alt="${esc(item.title)}：原卷题区"${lazy ? ' loading="lazy"' : ''}>`;
+
+  function questionView(item, practice = false) {
+    if (!item.paper) return `<p class="${practice ? 'practice-question ' : ''}long-text">${esc(item.question)}</p>`;
+    return `<figure class="paper-card" aria-label="原卷题目">
+        <figcaption class="paper-caption"><div><strong>原卷题目</strong><span>${item.source ? `${esc(item.source)} · ` : ''}第 ${item.paper.page} 页</span></div>
+          <button class="button" data-action="view-paper" data-key="${item.id}">${icon('zoom')}放大原题</button></figcaption>
+        <div class="paper-sheet">${paperImage(item, !practice)}</div>
+        ${item.paper.scope ? `<p class="paper-scope">${esc(item.paper.scope)}</p>` : ''}
+        <details class="paper-text"><summary>查看文字题干</summary><p class="long-text">${esc(item.paper.text)}</p></details>
+      </figure>`;
+  }
 
   function stats() {
     const c = counts();
@@ -170,7 +222,7 @@
       <span class="record-main"><span class="record-line">${tag(item.category)}<strong class="record-title">${esc(item.title)}</strong></span>
         <span class="record-meta">${item.source ? `<span>${esc(item.source)}</span>` : ''}<span><time datetime="${item.date}">${shortDate(item.date)}</time></span></span>
       </span><span class="status ${item.status}">${statusText[item.status]}</span>${icon('down')}
-    </summary><div class="record-detail"><p class="long-text">${esc(item.question)}</p>
+    </summary><div class="record-detail">${questionView(item)}
       ${item.note ? `<p class="record-note">${esc(item.note)}</p>` : ''}
       <div class="answer-block long-text" data-answer${solved ? '' : ' hidden'}><strong>参考答案</strong><p>${esc(item.answer)}</p>${item.hint ? `<p>怎么想：${esc(item.hint)}</p>` : ''}</div>
       <div class="button-row">
@@ -188,8 +240,8 @@
     const words = filters.q.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
     const items = ordered().filter(item => (filters.status === 'all' || item.status === filters.status)
       && (filters.category === 'all' || item.category === filters.category)
-      && words.every(word => [item.title, item.question, item.source, byTopic[item.category].label].join(' ').toLocaleLowerCase().includes(word)));
-    const open = new Set([...list.querySelectorAll('details[open]')].map(row => row.dataset.record));
+      && words.every(word => [item.title, item.question, item.paper?.text, item.source, byTopic[item.category].label].join(' ').toLocaleLowerCase().includes(word)));
+    const open = new Set([...list.querySelectorAll('.record[open]')].map(row => row.dataset.record));
     const solved = new Set([...list.querySelectorAll('[data-answer]:not([hidden])')].map(answer => answer.closest('details').dataset.record));
     list.innerHTML = items.length ? items.slice(0, filters.limit).map((item, i) => recordRow(item, i, open.has(item.id), solved.has(item.id))).join('')
       : `<div class="empty"><strong>${records.length ? '没有符合条件的错题' : '还没有收录错题'}</strong>${records.length ? '换个关键词或筛选条件试试。' : '从今天做错的一道题开始吧。'}</div>`;
@@ -218,10 +270,10 @@
 
   function backup() {
     return pageHeading('数据备份', '记录只保存在当前浏览器和网址下，不需要注册，也不会自动上传。', 'box') + `<div class="panel">
-      <h2>导出备份</h2><p>当前共有 ${records.length} 道题。导出的文件包含题目、答案和掌握状态，请妥善保管。</p>
+      <h2>导出备份</h2><p>当前共有 ${records.length} 道题，其中 ${records.filter(item => item.paper).length} 道带原题图。导出的文件包含图片、题目、答案和掌握状态，请妥善保管。</p>
       <div class="button-row"><button class="button primary" data-action="export">${icon('download')}导出 JSON</button></div>
     </div><form class="panel" id="import-form">
-      <h2>导入备份</h2><p id="import-instructions" class="backup-note">选择错题本导出的 JSON，核对后替换这个浏览器里的全部记录。换设备前请先导出。</p>
+      <h2>导入备份</h2><p id="import-instructions" class="backup-note">选择错题本导出的 JSON。可替换全部记录，也可以只给已有的同一道题补上原题图，保留当前进度。</p>
       <div class="button-row"><input class="import-file" type="file" name="file" aria-label="选择错题本备份" aria-describedby="import-instructions" accept=".json,application/json" required>
       <button class="button" type="submit">${icon('upload')}读取备份</button></div><p class="error" role="alert" hidden></p>
     </form>`;
@@ -239,7 +291,7 @@
     }
     return heading + `<div class="panel practice-shell">
       <div class="practice-head">${tag(mode === 'sample' ? item.id : item.category)}<span>${mode === 'sample' ? '同类练习' : '错题'} · 第 ${practice.index + 1} / ${practice.ids.length} 道</span></div>
-      <div class="practice-question long-text">${esc(item.question)}</div>
+      ${questionView(item, true)}
       <label>我的想法（选填）<textarea id="attempt" maxlength="500" rows="2" placeholder="也可以在练习纸上算一算">${esc(practice.response)}</textarea></label>
       ${practice.revealed ? `<div class="answer-block long-text" id="practice-answer" tabindex="-1"><strong>参考答案</strong><p>${esc(item.answer)}</p>${item.hint ? `<p>怎么想：${esc(item.hint)}</p>` : ''}</div>` : ''}
       <div class="button-row">${!practice.revealed ? `<button class="button primary" data-action="reveal">${icon('eye')}查看答案</button>`
@@ -294,11 +346,24 @@
     $('#mistakes').scrollIntoView({ block: 'start' });
   }
 
-  function modal(title, content, trigger = document.activeElement) {
+  function modal(title, content, trigger = document.activeElement, wide = false) {
     modalTrigger = trigger;
+    dialog.classList.toggle('wide', wide);
     dialogContent.innerHTML = `<div class="dialog-body"><div class="dialog-head"><h2 id="dialog-title">${title}</h2>
       <button class="icon-button" data-action="close" aria-label="关闭">${icon('close')}</button></div>${content}</div>`;
     if (!dialog.open) dialog.showModal();
+  }
+
+  function viewPaper(item, trigger) {
+    modal('查看原卷题目', `<div class="paper-view-tools">
+      <p>${item.source ? `${esc(item.source)} · ` : ''}第 ${item.paper.page} 页</p>
+      <div class="paper-zoom" role="group" aria-label="原题图缩放">
+        <button class="button" data-action="zoom-paper" data-key="fit" aria-pressed="true">适合屏幕</button>
+        <button class="button" data-action="zoom-paper" data-key="plus" aria-pressed="false">放大</button>
+        <button class="button" data-action="zoom-paper" data-key="extra" aria-pressed="false">再放大</button>
+      </div></div>
+      <div class="paper-viewport" data-zoom="fit" tabindex="0" role="region" aria-label="原卷图片，可滑动查看放大区域">${paperImage(item)}</div>
+      <p class="form-note">放大后可上下、左右滑动查看完整题图。</p>`, trigger, true);
   }
 
   function edit(item) {
@@ -364,6 +429,13 @@
       button.setAttribute('aria-expanded', String(!answer.hidden));
       button.innerHTML = `${icon('eye')}${answer.hidden ? '查看解析' : '收起解析'}`;
     },
+    'view-paper': (id, trigger) => { const item = records.find(r => r.id === id); if (item?.paper) viewPaper(item, trigger); },
+    'zoom-paper': (level, button) => {
+      const viewport = $('.paper-viewport', dialog);
+      viewport.dataset.zoom = level;
+      viewport.scrollTo(0, 0);
+      each('.paper-zoom button', element => element.setAttribute('aria-pressed', String(element === button)), dialog);
+    },
     topic: id => topicModal(byTopic[id]),
     sample: id => { dialog.close(); newPractice([id], 'sample'); go('practice'); },
     reveal: () => {
@@ -383,7 +455,7 @@
       const index = filters.limit;
       filters.limit += pageSize;
       renderList();
-      document.querySelectorAll('#record-list summary')[index]?.focus({ preventScroll: true });
+      document.querySelectorAll('#record-list .record > summary')[index]?.focus({ preventScroll: true });
     },
     export: exportBackup
   };
@@ -415,7 +487,7 @@
         const values = Object.fromEntries(new FormData(form));
         const previous = records.find(item => item.id === form.dataset.key);
         const id = previous?.id ?? `entry-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-        const updated = { ...values, id, note: values.status === 'verify' ? previous?.note : '' };
+        const updated = { ...values, id, paper: previous?.paper, note: values.status === 'verify' ? previous?.note : '' };
         const next = validate(previous ? records.map(r => r.id === id ? updated : r) : [updated, ...records]);
         save(next, previous ? '错题已更新' : '已录入错题');
         dialog.close();
@@ -436,11 +508,31 @@
         const next = validate(imported.records);
         if (!form.isConnected) return;
         $('.error', form).hidden = true;
-        confirmModal('替换本地记录？', `备份有 ${next.length} 道题。导入会替换这里的 ${records.length} 道题（包括掌握状态），请确认已备份当前数据。`, () => {
+        const update = (result, message) => {
           practice = null;
-          save(next, `已导入 ${next.length} 道错题`);
+          save(result, message);
           renderRoute('backup');
-        });
+        };
+        const upgrade = supplement(records, next);
+        if (upgrade.count) {
+          modal('选择导入方式', `<p>这份备份能给当前的 ${upgrade.count} 道错题补上原题图，保留你的记录和掌握状态。</p>
+            <p class="form-note">如选择替换，当前的 ${records.length} 道题及进度将全部改为备份中的 ${next.length} 道。</p>
+            <div class="button-row"><button class="button primary" id="supplement-paper">仅补充原题图</button>
+              <button class="button" id="replace-backup">替换全部记录</button><button class="button" data-action="close">取消</button></div>`);
+          $('#supplement-paper').addEventListener('click', () => {
+            try {
+              const result = validate(upgrade.next);
+              dialog.close();
+              update(result, `已补充 ${upgrade.count} 道原题图，进度不变`);
+            } catch (error) {
+              dialog.close();
+              showError(form, error);
+            }
+          });
+          $('#replace-backup').addEventListener('click', () => confirmModal('替换全部记录？', '这会替换你现有的错题和掌握状态。请确认已导出需要保留的内容。', () => update(next, `已导入 ${next.length} 道错题`)));
+        } else {
+          confirmModal('替换本地记录？', `备份有 ${next.length} 道题。导入会替换这里的 ${records.length} 道题（包括掌握状态），请确认已备份当前数据。`, () => update(next, `已导入 ${next.length} 道错题`));
+        }
       } catch (error) { showError(form, error instanceof SyntaxError ? new Error('无法读取 JSON，请选择有效的备份文件。') : error); }
     }
   });
