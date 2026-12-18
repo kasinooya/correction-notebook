@@ -1,5 +1,6 @@
 """Browser regression test. Run with Python Playwright and Chrome installed."""
 
+import re
 from argparse import ArgumentParser
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -38,6 +39,8 @@ CASES = {
     '换一换': (['3 * 2＝6 个'], ['2+3=6']),
     '先求一个': (['5', '2'], ['5', '3']),
 }
+TOPICS = {'calc': '加减计算', 'reading': '读题理解', 'numbers': '数的认识', 'position': '排队与位置', 'logic': '规律与推理'}
+TWO_STEP = '20 以内两步运算'
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -58,6 +61,15 @@ def serve():
             thread.join()
 
 
+def choose_topics(page, *ids):
+    group = page.get_by_role('group', name='知识点', exact=True)
+    group.get_by_role('button', name='全选').click()
+    group.get_by_role('button', name='反选').click()
+    for topic in ids:
+        group.get_by_role('checkbox', name=TWO_STEP if topic == 'two-step' else TOPICS[topic], exact=True).check()
+    return group
+
+
 def check(browser, url):
     with browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True) as context:
         page = context.new_page()
@@ -66,12 +78,24 @@ def check(browser, url):
         page.add_init_script("localStorage.setItem('little-math-notebook.school.v2.learning', '{\"states\":{}}')")
         page.goto(url + '#practice')
         page.get_by_role('button', name='去举一反三').click()
+        generate = page.get_by_role('button', name='生成 10 道题')
+        cards = page.locator('.extension-card')
+        expect(generate).to_be_visible()
+        expect(cards).to_have_count(0)
+        page.get_by_role('group', name='错题范围', exact=True).get_by_role('button', name='反选').click()
+        expect(generate).to_be_disabled()
         seen = set()
-        for _ in range(5):
-            cards = page.locator('.extension-card')
-            expect(cards).to_have_count(5)
+        for i, (topic, label) in enumerate(TOPICS.items()):
+            if i:
+                page.get_by_role('button', name='调整出题范围').click()
+            page.get_by_role('radio', name='按知识点出题').check()
+            choose_topics(page, topic)
+            generate.click()
+            expect(cards).to_have_count(10)
+            expect(cards.locator('.extension-head > .tag')).to_have_text([label] * 10)
+            assert len(set(cards.locator('.extension-prompt').all_text_contents())) == 10
             assert page.evaluate('document.documentElement.scrollWidth === document.documentElement.clientWidth')
-            for card in cards.all():
+            for card in cards.all()[:5]:
                 title = card.locator('.extension-head strong').text_content()
                 seen.add(title)
                 correct, incorrect = CASES[title]
@@ -112,9 +136,206 @@ def check(browser, url):
                 else:
                     submit.click()
                     expect(feedback).to_have_text('答对啦！')
-            page.get_by_role('button', name='重新出题').click()
         assert seen == CASES.keys(), set(CASES) - seen
         assert not errors, errors
+
+
+def check_extension_scope(browser, url):
+    with browser.new_context(viewport={'width': 320, 'height': 760}, is_mobile=True, has_touch=True) as context:
+        page = context.new_page()
+        page.add_init_script('localStorage.setItem("little-math-notebook.school.v2.learning", JSON.stringify({states: {'
+                             '"park14-a4-4": {status: "mastered"}, "park15-b3": {status: "verify"}}}))')
+        page.goto(url + '#extension')
+        choose = page.get_by_role('button', name='调整出题范围')
+        generate = page.get_by_role('button', name='生成 10 道题')
+        cards = page.locator('.extension-card')
+        prompts = cards.locator('.extension-prompt')
+        tags = cards.locator('.extension-head > .tag')
+        source = cards.locator('.extension-source > span')
+        ranges = page.get_by_role('group', name='错题范围', exact=True)
+        pending = ranges.get_by_role('checkbox', name='待复习')
+        mastered = ranges.get_by_role('checkbox', name='已掌握')
+        expect(page.get_by_role('radio', name='按错题出题')).to_be_checked()
+        expect(pending).to_be_checked()
+        expect(mastered).not_to_be_checked()
+        ranges.get_by_role('button', name='全选').click()
+        expect(pending).to_be_checked()
+        expect(mastered).to_be_checked()
+        ranges.get_by_role('button', name='反选').click()
+        expect(pending).not_to_be_checked()
+        expect(mastered).not_to_be_checked()
+        expect(generate).to_be_disabled()
+        expect(page.locator('#extension-setup-hint')).to_contain_text('至少选择一个错题范围')
+        mastered.press('Space')
+        expect(mastered).to_be_checked()
+        expect(mastered).to_be_focused()
+        choose_topics(page, 'logic')
+        expect(generate).to_be_disabled()
+        expect(page.locator('#extension-setup-hint')).to_contain_text('没有匹配的错题')
+        choose_topics(page, 'position')
+        generate.click()
+        expect(cards).to_have_count(10)
+        expect(source).to_have_text(['参考错题：小华右边有几人？'] * 10)
+        expect(cards.locator('.extension-head strong')).to_have_text(['队伍另一边的人'] * 10)
+        first_round = set(prompts.all_text_contents())
+        assert len(first_round) == 10
+
+        prompt = prompts.first.text_content()
+        nums = [int(x) for x in prompt.split() if x.isdecimal()]
+        answer = str(nums[0] - nums[1] - 1)
+        fields = cards.first.get_by_role('textbox')
+        fields.fill(answer)
+        cards.first.get_by_role('button', name='提交答案').click()
+        expect(cards.first.get_by_role('status')).to_have_text('答对啦！')
+        choose.click()
+        expect(mastered).to_be_checked()
+        expect(pending).not_to_be_checked()
+        expect(page.get_by_role('checkbox', name=TOPICS['position'])).to_be_checked()
+        page.get_by_role('button', name='继续本轮').click()
+        expect(fields).to_have_value(answer)
+        page.get_by_role('button', name='重新出题').click()
+        expect(cards).to_have_count(10)
+        assert first_round.isdisjoint(prompts.all_text_contents())
+        expect(fields).to_have_value('')
+
+        choose.click()
+        ranges.get_by_role('button', name='全选').click()
+        page.get_by_role('checkbox', name='只练手动勾选的错题').check()
+        picker = page.get_by_role('group', name='指定错题')
+        expect(generate).to_be_disabled()
+        expect(picker.get_by_role('checkbox', name='小华和小兰之间有几人？', exact=False)).to_have_count(0)
+        expect(picker.get_by_role('checkbox', name='小华右边有几人？', exact=False)).to_be_visible()
+        choose_topics(page, 'reading', 'logic')
+        expect(picker.get_by_role('checkbox', name='小华右边有几人？', exact=False)).to_have_count(0)
+        picker.get_by_role('button', name='全选').click()
+        expect(generate).to_be_enabled()
+        picker.get_by_role('button', name='反选').click()
+        expect(generate).to_be_disabled()
+        picker.get_by_role('checkbox', name='椅子够不够？', exact=False).check()
+        picker.get_by_role('checkbox', name='三个图形各代表几？', exact=False).check()
+        expect(page.locator('#extension-setup-hint')).to_contain_text('已选 2 道错题')
+        generate.click()
+        expect(cards).to_have_count(10)
+        assert set(tags.all_text_contents()) == {'读题理解', '规律与推理'}
+        assert set(source.all_text_contents()) == {'参考错题：椅子够不够？', '参考错题：三个图形各代表几？'}
+        assert page.evaluate('document.documentElement.scrollWidth === document.documentElement.clientWidth')
+
+        choose.click()
+        page.get_by_role('radio', name='按知识点出题').check()
+        topic_group = page.get_by_role('group', name='知识点', exact=True)
+        expect(topic_group.get_by_role('checkbox', name=TOPICS['reading'])).to_be_checked()
+        topic_group.get_by_role('button', name='反选').click()
+        expect(topic_group.get_by_role('checkbox', name=TOPICS['reading'])).not_to_be_checked()
+        expect(topic_group.get_by_role('checkbox', name=TOPICS['numbers'])).to_be_checked()
+        generate.click()
+        expect(cards).to_have_count(10)
+        assert set(tags.all_text_contents()) == {TOPICS[topic] for topic in ('calc', 'numbers', 'position')} | {TWO_STEP}
+        expect(source).to_have_count(0)
+
+        choose.click()
+        choose_topics(page)
+        expect(generate).to_be_disabled()
+        expect(page.locator('#extension-setup-hint')).to_contain_text('至少选择一个知识点')
+        topic_group.get_by_role('button', name='全选').click()
+        generate.click()
+        expect(cards).to_have_count(10)
+        assert set(tags.all_text_contents()) == set(TOPICS.values()) | {TWO_STEP}
+        expect(source).to_have_count(0)
+
+
+def check_extension_papers(browser, url):
+    with browser.new_context(viewport={'width': 320, 'height': 760}, is_mobile=True, has_touch=True) as context:
+        page = context.new_page()
+        page.goto(url + '#extension')
+        locator = page.locator('.extension-paper-scope')
+        body = locator.get_by_role('group', name='试卷范围', exact=True)
+        generate = page.get_by_role('button', name='生成 10 道题')
+        unit_one = body.get_by_role('checkbox', name='一上数学单元练习单（一）', exact=False)
+        unit_two = body.get_by_role('checkbox', name='一上数学单元练习单（二）', exact=True)
+        math14 = body.get_by_role('checkbox', name='数学乐园（14）', exact=True)
+        extra_paper = body.get_by_role('checkbox', name='数学乐园（9）举一反三练习卷', exact=True)
+        expect(locator).not_to_have_attribute('open', '')
+        locator.locator('summary').click()
+        expect(math14).to_be_checked()
+        expect(extra_paper).to_have_count(0)
+        expect(body.get_by_text('其他来源', exact=True)).to_have_count(0)
+        body.get_by_role('button', name='反选').click()
+        expect(math14).not_to_be_checked()
+        expect(generate).to_be_disabled()
+        expect(page.locator('#extension-setup-hint')).to_contain_text('至少选择一份试卷')
+        body.get_by_role('button', name='全选').click()
+        expect(math14).to_be_checked()
+        body.get_by_role('button', name='清空').click()
+        expect(math14).not_to_be_checked()
+        unit_one.check()
+        expect(body.get_by_text('未收录错题')).to_be_visible()
+        expect(generate).to_be_disabled()
+        body.get_by_role('button', name='选下周考试范围').click()
+        expect(math14).to_be_checked()
+        expect(body.get_by_role('checkbox', name='数学乐园（7）', exact=True)).not_to_be_checked()
+        expect(body.locator('input:checked')).to_have_count(11)
+        expect(unit_one).to_be_checked()
+        expect(unit_two).to_be_checked()
+        expect(page.locator('#extension-paper-summary')).to_have_text('下周考试范围')
+
+        generate.click()
+        cards = page.locator('.extension-card')
+        expect(cards).to_have_count(10)
+        expected = {f'数学乐园（{i}）' for i in range(8, 17)} | {'一上数学单元练习单（二）'}
+        assert set(cards.locator('.extension-source-paper').all_text_contents()) == expected
+        assert page.evaluate('document.documentElement.scrollWidth === document.documentElement.clientWidth')
+
+        page.get_by_role('button', name='调整出题范围').click()
+        expect(unit_one).to_be_checked()
+        expect(unit_two).to_be_checked()
+        body.get_by_role('button', name='清空').click()
+        math14.check()
+        unit_two.check()
+        choose_topics(page, 'calc')
+        generate.click()
+        expect(cards).to_have_count(10)
+        expect(cards.locator('.extension-head > .tag')).to_have_text(['加减计算'] * 10)
+        expect(cards.locator('.extension-source-paper')).to_have_text(['数学乐园（14）'] * 10)
+
+        page.get_by_role('button', name='调整出题范围').click()
+        choose_topics(page, 'two-step')
+        generate.click()
+        expect(cards).to_have_count(10)
+        expect(cards.locator('.extension-head > .tag')).to_have_text([TWO_STEP] * 10)
+        expect(cards.locator('.extension-source-paper')).to_have_text(['数学乐园（14）'] * 10)
+        assert len(set(cards.locator('.extension-source > span').all_text_contents())) >= 2
+
+
+def check_two_step(browser, url):
+    with browser.new_context(viewport={'width': 390, 'height': 844}) as context:
+        page = context.new_page()
+        page.goto(url + '#extension')
+        page.get_by_role('radio', name='按知识点出题').check()
+        choose_topics(page, 'two-step')
+        page.get_by_role('button', name='生成 10 道题').click()
+        cards = page.locator('.extension-card')
+        expect(cards).to_have_count(10)
+        expect(cards.locator('.extension-head > .tag')).to_have_text([TWO_STEP] * 10)
+        kinds = set()
+        for card in cards.all():
+            equation = card.locator('.extension-prompt').text_content().split('，')[0]
+            match = re.fullmatch(r'(\d+|□)([＋－])(\d+|□)([＋－])(\d+|□)＝(\d+|□)', equation)
+            assert match, equation
+            a, first, b, second, c, d = match.groups()
+            kinds.add((first, second))
+            expected = []
+            for guess in range(21):
+                x, y, z, total = [guess if token == '□' else int(token) for token in (a, b, c, d)]
+                intermediate = x + (y if first == '＋' else -y)
+                if intermediate + (z if second == '＋' else -z) == total:
+                    assert 0 <= intermediate <= 20 and 0 <= total <= 20, equation
+                    expected.append(guess)
+            assert len(expected) == 1, equation
+            field = card.get_by_role('textbox')
+            field.fill(str(expected[0]))
+            card.get_by_role('button', name='提交答案').click()
+            expect(card.get_by_role('status')).to_have_text('答对啦！')
+        assert len(kinds) == 4
 
 
 def check_cat(browser, url):
@@ -132,6 +353,8 @@ def check_cat(browser, url):
         speech = page.locator('#pet-speech')
         expect(care).to_be_disabled()
         expect(mood).to_have_attribute('value', '50')
+        expect(page.locator('.pet-daily-note')).to_contain_text('心情 −20')
+        expect(page.get_by_role('progressbar', name='今日答题目标')).to_have_attribute('max', '5')
         expect(cat).to_have_attribute('aria-current', 'page')
         assert page.evaluate('document.documentElement.scrollWidth === document.documentElement.clientWidth')
         sleeping_text = speech.text_content()
@@ -168,13 +391,17 @@ def check_cat(browser, url):
         equation.fill('１５ ＋ ３ ＝ １８（只）')
         equation.press('Enter')
         expect(feedback).to_have_attribute('data-result', 'correct')
+        expect(page.locator('#toast')).to_contain_text('积分 +2')
         submit.click()
         cat.click()
-        expect(score).to_have_text('1 分')
+        expect(score).to_have_text('2 分')
 
         page.locator('.pet-practice-links').get_by_role('link', name='举一反三').click()
+        page.get_by_role('radio', name='按知识点出题').check()
+        choose_topics(page, 'calc')
+        page.get_by_role('button', name='生成 10 道题').click()
         cards = page.locator('.extension-card')
-        expect(cards).to_have_count(5)
+        expect(cards).to_have_count(10)
 
         def solve(card):
             title = card.locator('.extension-head strong').text_content()
@@ -191,25 +418,18 @@ def check_cat(browser, url):
         peek.click()
         solve(cards.first)
         cat.click()
-        expect(score).to_have_text('1 分')
+        expect(score).to_have_text('2 分')
         page.locator('.pet-practice-links').get_by_role('link', name='举一反三').click()
 
-        seen = set()
-        for round_index in range(5):
-            for card in cards.all()[1 if round_index == 0 else 0:]:
-                title, button = solve(card)
-                seen.add(title)
-                button.click()
-                if len(seen) == 9:
-                    break
-            if len(seen) == 9:
-                break
-            page.get_by_role('button', name='重新出题').click()
-        assert len(seen) == 9
+        expect(cards).to_have_count(10)
+        for card in cards.all()[1:5]:
+            _, button = solve(card)
+            expect(page.locator('#toast')).to_contain_text('积分 +2')
+            button.click()
 
         cat.click()
         expect(score).to_have_text('10 分')
-        expect(page.get_by_role('progressbar', name='今日答题目标')).to_have_attribute('value', '10')
+        expect(page.get_by_role('progressbar', name='今日答题目标')).to_have_attribute('value', '5')
         expect(care).to_be_enabled()
         care.click()
         expect(mood).to_have_attribute('value', '60')
@@ -326,14 +546,20 @@ if __name__ == '__main__':
     with serve() as url, sync_playwright() as playwright:
         with playwright.chromium.launch(channel='chrome') as browser:
             check(browser, url)
+            check_extension_scope(browser, url)
+            check_extension_papers(browser, url)
+            check_two_step(browser, url)
             check_cat(browser, url)
             check_cat_navigation(browser, url)
             check_cat_art(browser, url)
-        print(f'Chrome：{len(CASES)} 道举一反三题通过判题测试，小猫通过积分、互动、跨天与成长换图测试。')
+        print(f'Chrome：举一反三选范围、每轮 10 题及 {len(CASES)} 道题的判题通过；小猫规则和布局通过。')
         if args.webkit:
             with playwright.webkit.launch() as browser:
                 check(browser, url)
+                check_extension_scope(browser, url)
+                check_extension_papers(browser, url)
+                check_two_step(browser, url)
                 check_cat(browser, url)
                 check_cat_navigation(browser, url)
                 check_cat_art(browser, url)
-            print(f'WebKit：{len(CASES)} 道举一反三题通过判题测试，小猫通过积分、互动、跨天与成长换图测试。')
+            print(f'WebKit：举一反三选范围、每轮 10 题及 {len(CASES)} 道题的判题通过；小猫规则和布局通过。')

@@ -5,9 +5,11 @@
   const MAX_MOOD = 100;
   const WAKE_MOOD = 60;
   const GROW_MOOD = 80;
-  const DAILY_DROP = 30;
+  const DAILY_DROP = 20;
   const CARE_COST = 10;
   const CARE_GAIN = 10;
+  const POINTS_PER_CORRECT = 2;
+  const DAILY_CORRECT_GOAL = Math.ceil(CARE_COST / POINTS_PER_CORRECT);
   const GROW_XP = 5;
   const DEFAULT_NAME = '小橘子';
   const DAY_MS = 86400000;
@@ -65,7 +67,7 @@
       reward(id) {
         const current = sync();
         if (current.earned.includes(id)) return false;
-        save({ ...current, points: current.points + 1, earned: [...current.earned, id] });
+        save({ ...current, points: current.points + POINTS_PER_CORRECT, earned: [...current.earned, id] });
         return true;
       },
       care() {
@@ -137,9 +139,9 @@
         </section>
         <section class="pet-card pet-points-card" aria-labelledby="pet-points-title">
           <header class="pet-card-head"><span class="pet-icon pet-icon-coin">${icon('coin')}</span><div><h2 id="pet-points-title">我的积分</h2>
-            <p>独立答对 1 道题，得 1 积分</p></div><strong class="pet-number">${points}<small> 分</small></strong></header>
-          <div class="pet-goal"><div><strong>今日小目标</strong><span>${earned.length >= CARE_COST ? '已完成 · ' : ''}${earned.length} / ${CARE_COST} 道答对</span></div>
-            <progress class="pet-meter" value="${Math.min(earned.length, CARE_COST)}" max="${CARE_COST}" aria-label="今日答题目标"></progress></div>
+            <p>独立答对 1 道题，得 ${POINTS_PER_CORRECT} 积分</p></div><strong class="pet-number">${points}<small> 分</small></strong></header>
+          <div class="pet-goal"><div><strong>今日小目标</strong><span>${earned.length >= DAILY_CORRECT_GOAL ? '已完成 · ' : ''}${earned.length} / ${DAILY_CORRECT_GOAL} 道答对</span></div>
+            <progress class="pet-meter" value="${Math.min(earned.length, DAILY_CORRECT_GOAL)}" max="${DAILY_CORRECT_GOAL}" aria-label="今日答题目标"></progress></div>
           <div class="pet-practice-links"><a class="button" href="#practice">${icon('pen')}错题重练</a><a class="button" href="#extension">${icon('spark')}举一反三</a></div>
         </section>
       </div>
@@ -153,5 +155,5 @@
     </div>`;
   }
 
-  window.NotebookCat = { createStore, view, wake };
+  window.NotebookCat = { createStore, view, wake, POINTS_PER_CORRECT };
 })();

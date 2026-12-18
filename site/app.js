@@ -216,6 +216,9 @@
     return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
   };
   const cat = window.NotebookCat.createStore(petKey, today);
+  const extensionBank = window.NotebookExtension;
+  const twoStepTopic = { id: extensionBank.TWO_STEP_TOPIC, label: '20 以内两步运算', tone: 'sage' };
+  const extensionTopics = [topics[0], twoStepTopic, ...topics.slice(1)];
   const reviewAnswers = window.NOTEBOOK_REVIEW_ANSWERS;
   const reviewChecks = item => item && owns(reviewAnswers, item.id) ? reviewAnswers[item.id] : null;
 
@@ -339,6 +342,8 @@
   let filters = { status: 'all', q: '', category: 'all', limit: pageSize };
   let practice = null;
   let extension = null;
+  let extensionChoices = defaultExtensionChoices();
+  let choosingExtension = true;
   let modalTrigger;
   let toastTimer;
   let petPlayCount = 0;
@@ -353,7 +358,7 @@
 
   function rewardCorrect(id) {
     if (!id) toast('答对啦！本轮看过答案，这道题不计积分。');
-    else if (cat.reward(id)) toast(`答对啦！小猫积分 +1${cat.temporary ? '（暂未保存）' : ''}`);
+    else if (cat.reward(id)) toast(`答对啦！小猫积分 +${window.NotebookCat.POINTS_PER_CORRECT}${cat.temporary ? '（暂未保存）' : ''}`);
     else toast('答对啦！这道题今天已经拿过积分。');
   }
 
@@ -385,7 +390,10 @@
   function ordered() { return [...records].sort((a, b) => b.date.localeCompare(a.date)); }
   const categoryOptions = (selected, all = false) => (all ? `<option value="all">全部考点</option>` : '') + topics.map(topic =>
     `<option value="${topic.id}"${topic.id === selected ? ' selected' : ''}>${topic.label}</option>`).join('');
-  const tag = id => `<span class="tag ${byTopic[id].tone}">${byTopic[id].label}</span>`;
+  const tag = id => {
+    const topic = id === twoStepTopic.id ? twoStepTopic : byTopic[id];
+    return `<span class="tag ${topic.tone}">${topic.label}</span>`;
+  };
   const sectionTitle = (title, glyph, id) => `<div class="section-title"><span class="heading-icon sage">${icon(glyph)}</span><h2 id="${id}">${title}</h2></div>`;
   const pageHeading = (title, desc, glyph) => `<header class="page-heading"><span class="eyebrow">${icon(glyph)}一年级上学期</span><h1>${title}</h1><p>${desc}</p></header>`;
   const paperImage = (item, lazy = false) => `<img class="paper-image" src="${item.paper.src}" width="${item.paper.width}" height="${item.paper.height}" alt="${esc(item.title)}：原卷题区"${lazy ? ' loading="lazy"' : ''}>`;
@@ -559,33 +567,182 @@
       </div><p class="review-tools">${checks ? '先提交再看答案；看过后，本轮这道题不计积分。' : '这道题需要自主核对，不计积分。'} <a class="text-link" href="#cat">去看小猫 ${icon('paw')}</a></p></div>${cta}`;
   }
 
-  function wrongTopics() {
-    return topics.filter(topic => records.some(item => item.category === topic.id && item.status !== 'mastered'));
-  }
-
   function extensionCta() {
-    const wrong = wrongTopics();
     return `<section class="panel extension-cta"><div class="extension-cta-copy"><span class="stat-icon amber">${icon('spark')}</span>
-      <div><h2>举一反三</h2><p>${wrong.length
-        ? `针对 ${wrong.map(topic => topic.label).join('、')} 再出几道新题，每道题都可以看图作答。`
-        : '还没有待复习的错题。先把错题状态改为「待复习」，就能生成举一反三练习。'}</p></div></div>
+      <div><h2>举一反三</h2><p>选知识点或错题范围，每轮练 ${extensionBank.ROUND_SIZE} 道同类新题。</p></div></div>
       <div class="button-row"><button class="button primary" data-action="start-extension">${icon('play')}去举一反三</button></div></section>`;
   }
 
-  function newExtension(wrong = wrongTopics()) {
-    const seed = extension ? extension.seed + 1 : Math.floor(Math.random() * 1000000000);
-    const perTopic = wrong.length === 1 ? 4 : wrong.length === 2 ? 3 : wrong.length === 3 ? 2 : 1;
-    const questions = [];
-    for (const topic of wrong) {
-      const bank = analogBank[topic.id];
-      const offset = (seed + topic.id.length * 37) % bank.length;
-      for (let i = 0; i < Math.min(perTopic, bank.length); i++) {
-        const index = (offset + i) % bank.length;
-        const item = bank[index];
-        questions.push({ ...item, topicId: topic.id, rewardId: `extension:${topic.id}:${index}`, responses: [], result: '', peeked: false });
-      }
-    }
-    extension = { seed, wrong, questions };
+  function defaultExtensionChoices() {
+    const papers = extensionBank.scopePapers(records);
+    const paperIds = new Set(papers.map(paper => paper.title));
+    const hasPending = records.some(item => item.status === 'pending' && paperIds.has(extensionBank.paperOf(item)));
+    return { mode: hasPending ? 'mistakes' : 'topics', statuses: new Set(['pending']),
+      topicIds: new Set(extensionTopics.map(item => item.id)), manual: false, selected: new Set(), paperIds };
+  }
+
+  const extensionStatuses = ['pending', 'mastered'];
+
+  function extensionCandidates() {
+    const { statuses, topicIds, paperIds } = extensionChoices;
+    return ordered().filter(item => statuses.has(item.status) && paperIds.has(extensionBank.paperOf(item))
+      && (topicIds.has(item.category) || (topicIds.has(twoStepTopic.id) && extensionBank.isTwoStep(item))));
+  }
+
+  function extensionSources(candidates) {
+    const { manual, selected } = extensionChoices;
+    return manual ? candidates.filter(item => selected.has(item.id)) : candidates;
+  }
+
+  function extensionSetupStatus(candidates) {
+    const { mode, statuses, topicIds, paperIds } = extensionChoices;
+    const size = extensionBank.ROUND_SIZE;
+    if (!topicIds.size) return { hint: '至少选择一个知识点。', ready: false };
+    if (mode === 'topics') return { hint: `已选 ${topicIds.size} 个知识点，将出 ${size} 道题。`, ready: true };
+    if (!statuses.size) return { hint: '至少选择一个错题范围。', ready: false };
+    if (!paperIds.size) return { hint: '至少选择一份试卷。', ready: false };
+    if (!candidates.length) return { hint: '所选试卷、错题范围和知识点没有匹配的错题，请调整标签或按知识点出题。', ready: false };
+    const sources = extensionSources(candidates);
+    return sources.length ? { hint: `已选 ${sources.length} 道错题，将按这些题的考法出 ${size} 道新题。`, ready: true }
+      : { hint: '至少勾选一道错题。', ready: false };
+  }
+
+  function extensionPickGroup(name, title, content, extraActions = '') {
+    return `<fieldset class="extension-pick" data-extension-picks="${name}"><legend class="visually-hidden">${title}</legend>
+      <div class="extension-pick-head"><h3 aria-hidden="true">${title}</h3>
+      <div class="extension-pick-actions">
+        <button type="button" class="text-link" data-action="extension-select-all">全选</button>
+        <button type="button" class="text-link" data-action="extension-invert">反选</button>
+        ${extraActions}
+      </div></div>${content}</fieldset>`;
+  }
+
+  function extensionTags(name, options) {
+    return `<div class="extension-tags">${options.map(([value, label, tone, note]) =>
+      `<label class="tag-control ${tone}"><input class="visually-hidden" type="checkbox" name="${name}" value="${esc(value)}"${extensionChoices[name].has(value) ? ' checked' : ''}>
+        <span class="tag tag-selectable"><span>${esc(label)}${note ? `<small class="extension-tag-note">${esc(note)}</small>` : ''}</span>${icon('check')}</span></label>`).join('')}</div>`;
+  }
+
+  function paperScopeLabel(papers) {
+    const { paperIds } = extensionChoices;
+    if (papers.every(paper => paperIds.has(paper.title) === extensionBank.inExamRange(paper))) return '下周考试范围';
+    return paperIds.size === papers.length ? '全部原始试卷' : `已选 ${paperIds.size} 份`;
+  }
+
+  function extensionPaperPicker() {
+    const papers = extensionBank.scopePapers(records);
+    const sections = [
+      ['数学乐园', papers.filter(paper => paper.park), 'sage'],
+      ['单元练习单', papers.filter(paper => paper.unit), 'mint']
+    ];
+    const tags = sections.filter(([, items]) => items.length).map(([title, items, tone]) =>
+      `<div class="extension-paper-section"><p>${title}</p>${extensionTags('paperIds', items.map(paper =>
+        [paper.title, paper.title, tone, paper.count ? '' : '未收录错题']))}</div>`).join('');
+    const choices = extensionPickGroup('paperIds', '试卷范围', `<div class="extension-paper-shortcuts">
+      <button type="button" class="button" data-action="extension-week-papers">${icon('calendar')}选下周考试范围</button>
+      <p>《数学乐园》8–16 ＋ 单元练习单（一）、（二）</p>
+      </div>${tags}`, '<button type="button" class="text-link" data-action="extension-clear-papers">清空</button>');
+    return `<details class="extension-paper-scope"${extensionChoices.paperIds.size !== papers.length ? ' open' : ''}>
+      <summary>${icon('book')}<strong>按原始试卷筛选</strong><span class="tag sage" id="extension-paper-summary">${paperScopeLabel(papers)}</span>${icon('chevron')}</summary>
+      <div class="extension-paper-content">${choices}</div></details>`;
+  }
+
+  function extensionRecordPicker(candidates) {
+    if (!extensionChoices.manual || !candidates.length) return '';
+    return extensionPickGroup('selected', '指定错题', `<div class="extension-records">${candidates.map(item =>
+      `<label class="extension-record-option"><input type="checkbox" name="selected" value="${item.id}"${extensionChoices.selected.has(item.id) ? ' checked' : ''}>
+      <span class="extension-record-copy"><strong>${esc(item.title)}</strong><span class="extension-record-meta">${tag(item.category)}<small>${statusText[item.status]} · ${esc(extensionBank.paperOf(item))}</small></span></span></label>`).join('')}</div>`);
+  }
+
+  function extensionSetup() {
+    const { mode, manual } = extensionChoices;
+    const byMistake = mode === 'mistakes';
+    const candidates = byMistake ? extensionCandidates() : [];
+    const { hint, ready } = extensionSetupStatus(candidates);
+    return `<form class="panel extension-setup" id="extension-setup" aria-labelledby="extension-setup-title">
+      <header class="extension-panel-head"><span class="heading-icon sage">${icon('filter')}</span>
+        <div><h2 id="extension-setup-title" tabindex="-1">选择出题范围</h2><p>圈出这次想练的内容。</p></div>
+        <span class="tag sage extension-round-badge">每轮 ${extensionBank.ROUND_SIZE} 题</span></header>
+      <fieldset class="extension-modes"><legend>先选怎么练</legend>
+        <div class="extension-mode-options">${[['mistakes', '按错题出题', 'list', '从错过的题里练同类变式'], ['topics', '按知识点出题', 'target', '选一个或多个知识点专项练']].map(([value, label, glyph, desc]) =>
+          `<label class="extension-mode"><input class="visually-hidden" type="radio" id="extension-mode-${value}" name="mode" value="${value}"${mode === value ? ' checked' : ''}>
+            <span class="extension-mode-card"><span class="heading-icon sage">${icon(glyph)}</span>
+            <span class="extension-mode-copy"><strong>${label}</strong><small aria-hidden="true">${desc}</small></span><span class="extension-mode-check">${icon('check')}</span></span></label>`).join('')}</div>
+      </fieldset>
+      ${byMistake ? extensionPickGroup('statuses', '错题范围', extensionTags('statuses', extensionStatuses.map(status => [status, statusText[status], status === 'pending' ? 'amber' : 'mint']))) : ''}
+      ${byMistake ? extensionPaperPicker() : ''}
+      ${extensionPickGroup('topicIds', '知识点', extensionTags('topicIds', extensionTopics.map(topic => [topic.id, topic.label, topic.tone])))}
+      ${byMistake ? `<label class="extension-manual"><input type="checkbox" name="manual"${manual ? ' checked' : ''}>只练手动勾选的错题</label>
+        <div id="extension-record-picker">${extensionRecordPicker(candidates)}</div>` : ''}
+      <div class="extension-setup-footer"><p class="extension-setup-hint" id="extension-setup-hint" data-ready="${ready}" role="status">${hint}</p>
+        <div class="button-row"><button type="submit" class="button primary"${ready ? '' : ' disabled'}>${icon('spark')}生成 ${extensionBank.ROUND_SIZE} 道题</button>
+        ${extension ? `<button type="button" class="button" data-action="extension-resume">继续本轮</button>` : ''}</div>
+      </div>
+    </form>`;
+  }
+
+  function refreshExtensionSetup(form, updateRecords) {
+    const candidates = extensionChoices.mode === 'mistakes' ? extensionCandidates() : [];
+    const picker = $('#extension-record-picker', form);
+    if (updateRecords && picker) picker.innerHTML = extensionRecordPicker(candidates);
+    const paperSummary = $('#extension-paper-summary', form);
+    if (paperSummary) paperSummary.textContent = paperScopeLabel(extensionBank.scopePapers(records));
+    const { hint, ready } = extensionSetupStatus(candidates);
+    const status = $('#extension-setup-hint', form);
+    status.textContent = hint;
+    status.dataset.ready = ready;
+    $('button[type="submit"]', form).disabled = !ready;
+  }
+
+  function setExtensionPick(control) {
+    const selection = extensionChoices[control.name];
+    if (control.checked) selection.add(control.value);
+    else selection.delete(control.value);
+  }
+
+  function bulkExtensionPick(button, invert) {
+    const group = button.closest('[data-extension-picks]');
+    const name = group.dataset.extensionPicks;
+    each('input[type="checkbox"]', control => {
+      control.checked = !invert || !control.checked;
+      setExtensionPick(control);
+    }, group);
+    refreshExtensionSetup(button.form, name !== 'selected');
+  }
+
+  function chooseExtensionPapers(button, pick) {
+    const papers = new Set(extensionBank.scopePapers(records).filter(pick).map(paper => paper.title));
+    each('input[name="paperIds"]', control => { control.checked = papers.has(control.value); }, button.form);
+    extensionChoices.paperIds = papers;
+    refreshExtensionSetup(button.form, true);
+  }
+
+  function selectedExtensionScope() {
+    const { mode, statuses, topicIds, manual, paperIds } = extensionChoices;
+    if (!topicIds.size) return null;
+    const selectedTopics = extensionTopics.filter(item => topicIds.has(item.id)).map(item => item.id);
+    if (mode === 'topics') return { label: '按知识点出题', topics: selectedTopics };
+    const sources = extensionSources(extensionCandidates());
+    const label = manual ? '指定错题' : extensionStatuses.filter(status => statuses.has(status)).map(status => statusText[status]).join('、');
+    const spreadPapers = paperIds.size < extensionBank.scopePapers(records).length;
+    const paperLabels = spreadPapers ? [...new Set(sources.map(extensionBank.paperOf))] : [];
+    return sources.length ? { label: `${label} · ${sources.length} 道错题`, topics: selectedTopics, sources, spreadPapers, paperLabels } : null;
+  }
+
+  function startExtensionRound(scope) {
+    if (!scope) return;
+    const avoid = extension?.questions.map(item => item.rewardId);
+    const questions = extensionBank.createRound({ ...scope, avoid, earned: cat.sync().earned }, analogBank)
+      .map(item => ({ ...item, responses: [], result: '', peeked: false }));
+    extension = { scope, questions };
+    choosingExtension = false;
+    showExtensionSection('#extension-round-title');
+  }
+
+  function showExtensionSection(selector) {
+    renderRoute('extension');
+    $(selector)?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   }
 
   const extensionFeedback = {
@@ -633,7 +790,8 @@
 
   function extensionQuestion(question, index) {
     const promptId = `extension-prompt-${index}`;
-    return `<article class="panel extension-card"><div class="extension-head"><span class="extension-num">${String(index + 1).padStart(2, '0')}</span>${tag(question.topicId)}<strong>${esc(question.title)}</strong></div>
+    return `<article class="panel extension-card"><div class="extension-head"><span class="extension-num">${String(index + 1).padStart(2, '0')}</span><strong>${esc(question.title)}</strong>${tag(question.topicId)}</div>
+      ${question.source ? `<p class="extension-source"><span>参考错题：${esc(question.source.title)}</span><small class="tag slate extension-source-paper">${esc(extensionBank.paperOf(question.source))}</small></p>` : ''}
       <p class="extension-prompt" id="${promptId}">${esc(question.prompt)}</p>
       <figure class="figure-box">${question.figure}</figure>
       <div data-extension-question="${index}">${answerForm(question.checks, question, `extension-response-${index}`, '', promptId)}
@@ -670,17 +828,17 @@
   }
 
   function extensionView() {
-    const wrong = wrongTopics();
-    if (!extension || wrong.length !== extension.wrong.length || wrong.some((topic, i) => topic !== extension.wrong[i])) newExtension(wrong);
-    const heading = pageHeading('举一反三', '先看图想一想，独立提交并答对，每道题可以攒 1 小猫积分。', 'spark');
-    if (!extension.questions.length) {
-      return heading + `<div class="panel"><h2>暂时没有可举一反三的错题</h2>
-        <p>把错题状态改为「待复习」后，这里会自动按错的知识点生成新题。</p>
-        <div class="button-row"><a class="button" href="#overview">${icon('left')}返回错题总览</a><a class="button" href="#practice">去错题重练</a></div></div>`;
-    }
-    return heading + `<div class="panel extension-tools"><div class="extension-summary"><strong>本次针对</strong><span class="chips">${extension.wrong.map(topic => `<span class="chip ${topic.tone}">${topic.label}</span>`).join('')}</span><p>共 ${extension.questions.length} 道题。答案随本轮暂存，重新出题会清空本轮作答。 <a class="text-link" href="#cat">去看小猫 ${icon('paw')}</a></p></div>
-      <div class="button-row"><button class="button" data-action="extension-refresh">${icon('spark')}重新出题</button><button class="button" data-action="extension-print">${icon('download')}打印 / 存为 PDF</button></div></div>
-      <div class="extension-list">${extension.questions.map(extensionQuestion).join('')}</div>`;
+    const heading = pageHeading('举一反三', `先看图想一想，独立提交并答对，每道题可以攒 ${window.NotebookCat.POINTS_PER_CORRECT} 小猫积分。`, 'spark');
+    if (choosingExtension || !extension) return heading + extensionSetup();
+    const { scope, questions } = extension;
+    const chapters = [...new Set(questions.map(item => item.topicId))];
+    return heading + `<div class="panel extension-tools"><header class="extension-panel-head"><span class="heading-icon sage">${icon('list')}</span>
+      <div><h2 id="extension-round-title" tabindex="-1">本轮 ${questions.length} 道题</h2><p>${esc(scope.label)} · 作答只在本轮暂存</p></div></header>
+      <div class="extension-summary"><span class="chips">${chapters.map(tag).join('')}</span>
+      <a class="text-link" href="#cat">去看小猫 ${icon('paw')}</a></div>
+      ${scope.paperLabels?.length ? `<div class="extension-round-papers"><strong>本轮错题范围</strong><span class="chips">${scope.paperLabels.map(paper => `<span class="tag slate">${esc(paper)}</span>`).join('')}</span></div>` : ''}
+      <div class="button-row"><button class="button" data-action="extension-setup">${icon('filter')}调整出题范围</button><button class="button" data-action="extension-refresh">${icon('spark')}重新出题</button><button class="button" data-action="extension-print">${icon('download')}打印 / 存为 PDF</button></div></div>
+      <div class="extension-list">${questions.map(extensionQuestion).join('')}</div>`;
   }
 
   function newPractice(ids, mode = 'review') {
@@ -821,7 +979,13 @@
     topic: id => topicModal(byTopic[id]),
     sample: id => { dialog.close(); newPractice([id], 'sample'); go('practice'); },
     'start-extension': () => go('extension'),
-    'extension-refresh': () => { newExtension(); renderRoute('extension'); $('[data-action="extension-refresh"]')?.focus(); },
+    'extension-setup': () => { choosingExtension = true; showExtensionSection('#extension-setup-title'); },
+    'extension-select-all': (_, button) => bulkExtensionPick(button, false),
+    'extension-invert': (_, button) => bulkExtensionPick(button, true),
+    'extension-clear-papers': (_, button) => chooseExtensionPapers(button, () => false),
+    'extension-week-papers': (_, button) => chooseExtensionPapers(button, extensionBank.inExamRange),
+    'extension-resume': () => { choosingExtension = false; showExtensionSection('#extension-round-title'); },
+    'extension-refresh': () => startExtensionRound(extension?.scope),
     'extension-print': () => window.print(),
     'pet-care': careForCat,
     'pet-play': (_, button) => playWithCat(button),
@@ -854,6 +1018,8 @@
       saveActiveVersion(version.id, `已切换到「${version.label}」`);
       practice = null;
       extension = null;
+      extensionChoices = defaultExtensionChoices();
+      choosingExtension = true;
       renderRoute('backup');
     }
   };
@@ -878,6 +1044,22 @@
     if (item) item.peeked = true;
   }, true);
   document.addEventListener('change', event => {
+    const control = event.target;
+    if (control.form?.id === 'extension-setup') {
+      if (control.name === 'mode') {
+        extensionChoices.mode = control.value;
+        const id = control.id;
+        renderRoute('extension');
+        document.getElementById(id)?.focus({ preventScroll: true });
+      } else if (control.name === 'manual') {
+        extensionChoices.manual = control.checked;
+        refreshExtensionSetup(control.form, true);
+      } else if (control.closest('[data-extension-picks]')) {
+        setExtensionPick(control);
+        refreshExtensionSetup(control.form, control.name !== 'selected');
+      }
+      return;
+    }
     if (event.target.id === 'category') { filters.category = event.target.value; filters.limit = pageSize; renderList(); }
     if (event.target.dataset.action === 'select-version') {
       pendingVersion = event.target.dataset.key;
@@ -906,6 +1088,11 @@
 
   document.addEventListener('submit', async event => {
     const form = event.target;
+    if (form.id === 'extension-setup') {
+      event.preventDefault();
+      startExtensionRound(selectedExtensionScope());
+      return;
+    }
     if (form.matches('.extension-work')) {
       event.preventDefault();
       const context = answerContext(form);
