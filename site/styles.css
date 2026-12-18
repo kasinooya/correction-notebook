@@ -316,6 +316,7 @@ textarea { resize: vertical; min-height: 55px; }
 .extension-num { display: inline-grid; place-items: center; min-width: 28px; height: 28px; border-radius: 8px; background: #eef4ea; color: #31553c; font-weight: 750; }
 .extension-card > .extension-prompt { margin: 11px 0; color: var(--ink); font-size: 19px; font-weight: 670; line-height: 1.5; }
 .figure-box { margin: 12px 0; background: #fff; border: 1px solid #dfe5d8; border-radius: 12px; padding: 10px; text-align: center; }
+.figure-box.is-worksheet { margin-block: 8px 10px; padding-block: 5px; border-color: #e5ebe0; }
 .figure-svg { display: block; width: 100%; max-width: 520px; height: auto; margin-inline: auto; }
 .extension-work { display: grid; gap: 10px; margin-top: 14px; color: #31553c; }
 .extension-work fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -327,6 +328,15 @@ textarea { resize: vertical; min-height: 55px; }
 .extension-response { display: block; width: 100%; min-height: 46px; padding: 9px 12px; border: 1px solid #91a995; border-radius: 9px; background: #fff; color: var(--ink); font-size: 18px; }
 .extension-response::placeholder { color: var(--muted); font-size: 15px; }
 .extension-response[inputmode="numeric"] { width: 120px; max-width: 100%; }
+.worksheet-lines { display: grid; gap: 8px; color: var(--ink); }
+.worksheet-line { display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+  min-height: 44px; font-size: clamp(20px, 4vw, 28px); font-weight: 650; line-height: 1.4; letter-spacing: .045em; }
+.worksheet-slot { display: inline-flex; align-items: center; justify-content: center; }
+.worksheet-slot .worksheet-input { width: 46px; height: 46px; min-height: 44px; padding: 0 3px;
+  border: 1.5px solid #839984; border-radius: 6px; text-align: center; font-size: 20px; }
+.worksheet-slot.is-circle .worksheet-input { border-radius: 50%; }
+.worksheet-blank { display: none; }
+.worksheet-static-blank { display: inline-block; width: 1.3em; height: 1.3em; border: 1.5px solid #839984; border-radius: 4px; }
 .extension-submit { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .extension-feedback:not(:empty) { font-size: 14px; font-weight: 700; padding: 6px 10px; border-radius: 7px; }
 .extension-feedback[data-result="correct"] { color: #235731; background: #e5f3e7; }
@@ -507,4 +517,6 @@ dialog.wide { width: min(1160px, calc(100% - 2 * max(12px, var(--safe-left), var
   .extension-field { display: flex; align-items: baseline; gap: 10px; }
   .extension-response, .extension-submit { display: none; }
   .answer-line { display: block; flex: 1; min-height: 26px; border-bottom: 1px solid #777; }
+  .worksheet-blank { display: block; width: 29px; height: 29px; border: 1px solid #333; }
+  .worksheet-slot.is-circle .worksheet-blank { border-radius: 50%; }
 }

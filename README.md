@@ -12,12 +12,21 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory site
 
 「举一反三」先选标签，再生成 10 道练习。知识点可多选，包括「20 以内两步运算」专项。按错题出题时，还可同时筛选错题状态和原始试卷；「选下周考试范围」一次选中《数学乐园》8–16 和单元练习单（一）、（二）。自编练习卷不在试卷筛选里；未收录错题的试卷不会产生题目。各组标签支持全选、反选，也可从结果里手动勾题。练习用的是同类变式，不是原题；答错可修改重试，作答只在本轮暂存，不改动原错题的掌握状态。可用 `node tools/check-extension-bank.mjs` 验证全量错题变式；装有 Python Playwright 和 Chrome 时，可运行 `python3 tools/check-extension.py` 验证出题、判题与小猫完整流程，可加 `--webkit` 测试已安装的 Playwright WebKit。
 
+变式按考法采用不同版式：数物件、排队、比较重量等题按数量绘制可打印的 SVG 图，计算和比较符号题可直接填入算式里的方框或圆圈。同一道原题可有不同插图或布局；不把原卷截图复制进练习。
+
 ## 我的小猫
 
 - 错题重练、举一反三中，独立提交并答对一道题得 2 积分。同一道题每天只计一次；本轮看了答案再提交、跳过、自评掌握都不加分。画图、连线等需要自主核对的题不计积分。
 - 小猫初始心情 50。每天先睡觉，心情减 20、最低 50。每次用 10 积分换 10 心情（最高 100），答对 5 道题就够换一次；当天兑换后心情到 60 就能摸摸小猫，到 80 则当天获得 5 经验，至多一次。即使没有待复习的题，也可再练已掌握的题赚积分。
 - 名字、积分和成长保存在当前浏览器与站点地址，不包含在「学习数据 JSON」中。可用 `node tools/check-cat.mjs` 验证成长规则。
 - 经验达到 30 / 75 时会切换成长形象。立绘、背景和题字以独立 WebP 存放在 `site/`，见 `site/cat-artwork.js`。
+
+## GitHub Pages 发布
+
+- 推送到 GitHub 仓库的 `main` 分支后，由 `.github/workflows/pages.yml` 校验并发布 `site/` 目录到 GitHub Pages；不需要安装依赖或编译。
+- 公网地址：<https://kasinooya.github.io/correction-notebook/>。
+- 工作流会运行 `node tools/check-demo.mjs`、`node tools/check-cat.mjs`、`node tools/check-extension-bank.mjs` 和站点 JavaScript 语法检查。
+- 站点内容和发布边界与 Aone Pages 相同，**严禁**包含原题图、试卷扫描件、学生信息、学习状态备份或本机预览文件。
 
 ## Aone Pages 发布
 

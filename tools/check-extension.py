@@ -93,7 +93,9 @@ def check(browser, url):
             generate.click()
             expect(cards).to_have_count(10)
             expect(cards.locator('.extension-head > .tag')).to_have_text([label] * 10)
-            assert len(set(cards.locator('.extension-prompt').all_text_contents())) == 10
+            signatures = cards.evaluate_all('cards => cards.map(card => card.querySelector(".extension-prompt").textContent + '
+                                            '(card.querySelector(".figure-box")?.innerHTML ?? card.querySelector(".worksheet-lines")?.textContent ?? ""))')
+            assert len(set(signatures)) == 10
             assert page.evaluate('document.documentElement.scrollWidth === document.documentElement.clientWidth')
             for card in cards.all()[:5]:
                 title = card.locator('.extension-head strong').text_content()
@@ -318,8 +320,11 @@ def check_two_step(browser, url):
         expect(cards.locator('.extension-head > .tag')).to_have_text([TWO_STEP] * 10)
         kinds = set()
         for card in cards.all():
-            equation = card.locator('.extension-prompt').text_content().split('，')[0]
-            match = re.fullmatch(r'(\d+|□)([＋－])(\d+|□)([＋－])(\d+|□)＝(\d+|□)', equation)
+            equation = card.locator('.worksheet-line > .visually-hidden').text_content().replace('空格', '□')
+            sides = equation.split('＝')
+            if not re.search(r'[＋－]', sides[0]):
+                sides.reverse()
+            match = re.fullmatch(r'(\d+|□)([＋－])(\d+|□)([＋－])(\d+|□)＝(\d+|□)', '＝'.join(sides))
             assert match, equation
             a, first, b, second, c, d = match.groups()
             kinds.add((first, second))
@@ -332,10 +337,59 @@ def check_two_step(browser, url):
                     expected.append(guess)
             assert len(expected) == 1, equation
             field = card.get_by_role('textbox')
+            expect(field).to_have_class(re.compile(r'\bworksheet-input\b'))
             field.fill(str(expected[0]))
             card.get_by_role('button', name='提交答案').click()
             expect(card.get_by_role('status')).to_have_text('答对啦！')
         assert len(kinds) == 4
+        page.emulate_media(media='print')
+        expect(cards.first.locator('.worksheet-blank')).to_be_visible()
+        expect(cards.first.get_by_role('textbox')).to_be_hidden()
+
+
+def check_illustrated_variants(browser, url):
+    with browser.new_context(viewport={'width': 320, 'height': 760}, is_mobile=True, has_touch=True) as context:
+        page = context.new_page()
+        page.goto(url + '#extension')
+        choose = page.get_by_role('button', name='调整出题范围')
+        generate = page.get_by_role('button', name='生成 10 道题')
+        page.get_by_role('checkbox', name='只练手动勾选的错题').check()
+        picker = page.get_by_role('group', name='指定错题')
+        source = picker.locator('input[value="park9-q4-6"]')
+        source.check()
+        generate.click()
+        cards = page.locator('.extension-card')
+        expect(cards).to_have_count(10)
+        drawings = cards.locator('svg[data-figure="objects"]')
+        expect(drawings).to_have_count(10)
+        assert set(drawings.evaluate_all('(nodes) => nodes.map(node => node.dataset.layout)')) == {'part-book-bar', 'part-book-brace'}
+        assert page.evaluate('document.documentElement.scrollWidth === document.documentElement.clientWidth')
+        page.emulate_media(media='print')
+        expect(drawings.first).to_be_visible()
+        expect(cards.first.locator('.answer-line')).to_be_visible()
+        page.emulate_media(media='screen')
+
+        choose.click()
+        source.uncheck()
+        picker.locator('input[value="park6-b2-2"]').check()
+        generate.click()
+        expect(cards).to_have_count(10)
+        card = cards.first
+        diagram = card.locator('svg[data-layout^="subtraction-options"]')
+        description = diagram.get_attribute('aria-label')
+        removed = re.search(r'－(\d+)＝', card.locator('.extension-prompt').text_content())[1]
+        right = re.search(rf'第 (\d+) 幅 [^；]*划去 {removed} 个', description)[1]
+        card.get_by_role('textbox').fill(right)
+        card.get_by_role('button', name='提交答案').click()
+        expect(card.get_by_role('status')).to_have_text('答对啦！')
+
+        choose.click()
+        picker.locator('input[value="park6-b2-2"]').uncheck()
+        picker.locator('input[value="park9-q2-2"]').check()
+        generate.click()
+        expect(cards).to_have_count(10)
+        expect(cards.first.locator('.worksheet-input.is-circle')).to_be_visible()
+        expect(cards.first.locator('.figure-box')).to_have_count(0)
 
 
 def check_cat(browser, url):
@@ -549,6 +603,7 @@ if __name__ == '__main__':
             check_extension_scope(browser, url)
             check_extension_papers(browser, url)
             check_two_step(browser, url)
+            check_illustrated_variants(browser, url)
             check_cat(browser, url)
             check_cat_navigation(browser, url)
             check_cat_art(browser, url)
@@ -559,6 +614,7 @@ if __name__ == '__main__':
                 check_extension_scope(browser, url)
                 check_extension_papers(browser, url)
                 check_two_step(browser, url)
+                check_illustrated_variants(browser, url)
                 check_cat(browser, url)
                 check_cat_navigation(browser, url)
                 check_cat_art(browser, url)

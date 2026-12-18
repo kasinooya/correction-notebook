@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 const window = {};
-for (const file of ['records.js', 'extension-bank.js']) {
+for (const file of ['records.js', 'extension-figures.js', 'extension-bank.js']) {
   runInNewContext(readFileSync(new URL(`../site/${file}`, import.meta.url), 'utf8'), { window });
 }
 const { createRound, ROUND_SIZE, TWO_STEP_TOPIC, paperOf, scopePapers, inExamRange, isTwoStep } = window.NotebookExtension;
@@ -18,14 +18,14 @@ for (const record of records) {
   const second = createRound({ ...scope, avoid: first.map(item => item.rewardId) }, {});
   assert.equal(first.length, ROUND_SIZE, record.id);
   assert.equal(second.length, ROUND_SIZE, record.id);
-  assert.equal(new Set([...first, ...second].map(item => item.prompt)).size, 2 * ROUND_SIZE, record.id);
+  assert.equal(new Set([...first, ...second].map(item => item.prompt + (item.figure ?? ''))).size, 2 * ROUND_SIZE, record.id);
   assert.equal(new Set([...first, ...second].map(item => item.rewardId)).size, 2 * ROUND_SIZE, record.id);
   const patterns = new Set([...first, ...second].map(item => item.rewardId.split(':')[2]));
   assert.equal(patterns.size, 1, `已收录错题应映射到确定的变式：${record.id}`);
   for (const item of [...first, ...second]) {
     assert.equal(item.topicId, record.category);
     assert.equal(item.source, record);
-    assert(item.checks.length && item.answer && item.figure);
+    assert(item.checks.length && item.answer && (item.figure?.includes('data-figure=') || item.worksheet?.lines.length));
     for (const check of item.checks) {
       const numbers = check.numbers ?? (typeof check.value === 'number' ? [check.value] : []);
       assert(numbers.every(n => Number.isInteger(n) && n >= 0 && n <= 20), item.prompt);
@@ -44,6 +44,17 @@ const paperIds = new Set(weekly.map(paper => paper.title));
 const sources = records.filter(record => paperIds.has(paperOf(record)));
 const twoStepSources = sources.filter(isTwoStep);
 assert.equal(twoStepSources.length, 6);
+const draw = id => createRound({ sources: [records.find(record => record.id === id)], random }, {});
+const layouts = round => new Set(round.map(item => item.figure.match(/data-layout="([^"]+)/)[1]));
+const books = draw('park9-q4-6');
+assert.deepEqual(layouts(books), new Set(['part-book-bar', 'part-book-brace']));
+for (const item of books) {
+  const outside = Number(item.prompt.match(/包外有 (\d+)/)[1]);
+  assert.equal([...item.figure.matchAll(/data-object="book"/g)].length, outside);
+}
+assert.deepEqual(layouts(draw('park9-q4-1')), new Set(['arrive-apple', 'arrive-bird-branch', 'arrive-bird-wire']));
+assert.deepEqual(layouts(draw('park10-b1-draw')), new Set(['total-people', 'total-circles']));
+assert(draw('park16-b4-2').every(item => item.worksheet.lines.length === 3 && item.checks.length === 3));
 for (let i = 0; i < 25; i++) {
   const round = createRound({ sources, spreadPapers: true, random }, {});
   assert.equal(round.length, ROUND_SIZE);

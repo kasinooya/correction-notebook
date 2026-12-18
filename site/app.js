@@ -771,18 +771,34 @@
     return (check.expressions.includes(left) && isQuantity(right)) || (check.expressions.includes(right) && isQuantity(left));
   }
 
-  function answerForm(checks, attempt, prefix, className, promptId) {
-    const fields = checks.map((check, part) => {
+  function answerForm(checks, attempt, prefix, className, promptId, worksheet) {
+    const blankPattern = worksheet?.lines.some(line => line.includes('□')) ? /(□)/ : /(○)/;
+    const placeholders = worksheet?.lines.flatMap(line => line.split(blankPattern).filter(token => token === '□' || token === '○')) ?? [];
+    const field = (check, part, shape, lineIndex) => {
       const id = `${prefix}-${part}`;
       const numeric = typeof check.value === 'number' && !check.unit;
       const placeholder = numeric ? '填数字' : check.numbers ? '填数字，用标点隔开' : check.equationOnly ? '填算式' : check.unit ? '填数字或算式' : '在这里填答案';
+      const inline = shape ? ` worksheet-input${shape === '○' ? ' is-circle' : ''}` : '';
+      const contextId = shape ? `${promptId} ${prefix}-line-${lineIndex}-reading` : promptId;
+      const textbox = `<input id="${id}" class="extension-response${inline}" type="text"${numeric ? ' inputmode="numeric"' : ''}${contextId ? ` aria-describedby="${contextId}"` : ''}
+          autocomplete="off" maxlength="${shape === '○' ? 1 : numeric ? 3 : 80}"${shape ? ` aria-label="${esc(check.label ?? placeholder)}"` : ` placeholder="${placeholder}"`} value="${esc(attempt.responses[part])}">`;
+      if (shape) return `<span class="worksheet-slot${shape === '○' ? ' is-circle' : ''}">${textbox}<span class="worksheet-blank" aria-hidden="true"></span></span>`;
       return `<div class="extension-field"><label for="${id}">${check.label ?? '我的答案'}</label>
-        <input id="${id}" class="extension-response" type="text"${numeric ? ' inputmode="numeric"' : ''}
-          ${promptId ? `aria-describedby="${promptId}"` : ''} autocomplete="off" maxlength="${numeric ? 3 : 80}"
-          placeholder="${placeholder}" value="${esc(attempt.responses[part])}"><span class="answer-line" aria-hidden="true"></span></div>`;
-    }).join('');
+        ${textbox}<span class="answer-line" aria-hidden="true"></span></div>`;
+    };
+    const validShapes = placeholders.length === checks.length && placeholders.every((shape, i) =>
+      shape === '□' ? typeof checks[i].value === 'number' : Array.isArray(checks[i].value));
+    let part = 0;
+    const worksheetMarkup = worksheet && `<div class="worksheet-lines">${worksheet.lines.map((line, lineIndex) =>
+      `<div class="worksheet-line">${validShapes ? `<span class="visually-hidden" id="${prefix}-line-${lineIndex}-reading">${esc(line.replace(/□/g, '空格').replace(/○/g, '空圈'))}</span>` : ''}${line.split(validShapes ? blankPattern : /(□)/g).map(token => {
+        if (validShapes && blankPattern.test(token)) return field(checks[part], part++, token, lineIndex);
+        if (token === '□') return '<span class="worksheet-static-blank" aria-label="方框"></span>';
+        return token ? `<span>${esc(token)}</span>` : '';
+      }).join('')}</div>`).join('')}</div>`;
+    const fields = validShapes ? '' : checks.map((check, i) => field(check, i)).join('');
     return `<form class="extension-work${className ? ` ${className}` : ''}">
-      ${checks.length === 1 ? fields : `<fieldset><legend>我的答案</legend><div class="extension-fields">${fields}</div></fieldset>`}
+      ${worksheetMarkup || ''}
+      ${validShapes ? '' : checks.length === 1 ? fields : `<fieldset><legend>我的答案</legend><div class="extension-fields">${fields}</div></fieldset>`}
       <div class="extension-submit"><button class="button primary" type="submit">${icon('check')}提交答案</button>
         <p class="extension-feedback" role="status" data-result="${attempt.result}">${extensionFeedback[attempt.result]}</p></div>
     </form>`;
@@ -792,9 +808,9 @@
     const promptId = `extension-prompt-${index}`;
     return `<article class="panel extension-card"><div class="extension-head"><span class="extension-num">${String(index + 1).padStart(2, '0')}</span><strong>${esc(question.title)}</strong>${tag(question.topicId)}</div>
       ${question.source ? `<p class="extension-source"><span>参考错题：${esc(question.source.title)}</span><small class="tag slate extension-source-paper">${esc(extensionBank.paperOf(question.source))}</small></p>` : ''}
-      <p class="extension-prompt" id="${promptId}">${esc(question.prompt)}</p>
-      <figure class="figure-box">${question.figure}</figure>
-      <div data-extension-question="${index}">${answerForm(question.checks, question, `extension-response-${index}`, '', promptId)}
+      <p class="extension-prompt" id="${promptId}">${esc(question.worksheet?.instructions ?? question.prompt)}</p>
+      ${question.figure ? `<figure class="figure-box${question.figure.includes('worksheet-figure') ? ' is-worksheet' : ''}">${question.figure}</figure>` : ''}
+      <div data-extension-question="${index}">${answerForm(question.checks, question, `extension-response-${index}`, '', promptId, question.worksheet)}
         <details class="extension-answer"><summary>看答案与思路</summary><div class="answer-block"><strong>参考答案</strong><p>${esc(question.answer)}</p><p>怎么想：${esc(question.hint)}</p><p class="form-note">看过答案后，本轮这道题不计积分。</p></div></details></div>
     </article>`;
   }
@@ -828,7 +844,7 @@
   }
 
   function extensionView() {
-    const heading = pageHeading('举一反三', `先看图想一想，独立提交并答对，每道题可以攒 ${window.NotebookCat.POINTS_PER_CORRECT} 小猫积分。`, 'spark');
+    const heading = pageHeading('举一反三', `看图、读题或算一算，独立提交并答对，每道题可攒 ${window.NotebookCat.POINTS_PER_CORRECT} 小猫积分。`, 'spark');
     if (choosingExtension || !extension) return heading + extensionSetup();
     const { scope, questions } = extension;
     const chapters = [...new Set(questions.map(item => item.topicId))];

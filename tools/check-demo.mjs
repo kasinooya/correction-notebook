@@ -20,7 +20,7 @@ for (const file of artFiles) {
   assert(bytes.length <= assetLimits.get(file), `${file} 超出素材体积预算`);
 }
 assert.deepEqual(files.map(file => file.name).sort(),
-  ['app.js', 'book.svg', 'cat-art.svg', 'cat-artwork.js', 'cat.css', 'cat.js', 'extension-bank.js', 'index.html', 'notebook.svg', 'records.js', 'review-answers.js', 'styles.css', ...artFiles].sort(),
+  ['app.js', 'book.svg', 'cat-art.svg', 'cat-artwork.js', 'cat.css', 'cat.js', 'extension-bank.js', 'extension-figures.js', 'index.html', 'notebook.svg', 'records.js', 'review-answers.js', 'styles.css', ...artFiles].sort(),
   '发布目录不能包含备份、原卷或其他非站点文件');
 
 runInNewContext(readFileSync(new URL('records.js', directory), 'utf8'), { window }, { timeout: 500 });
