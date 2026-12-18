@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+
+const files = new Map();
+const window = { localStorage: { getItem: key => files.get(key) ?? null, setItem: (key, value) => files.set(key, value) } };
+runInNewContext(readFileSync(new URL('../site/cat.js', import.meta.url), 'utf8'), { window });
+const { createStore, wake } = window.NotebookCat;
+let date = '2026-12-18';
+const store = createStore('cat', () => date);
+const sync = () => store.sync();
+assert.equal(sync().mood, 50);
+assert.equal(sync().points, 0);
+assert.equal(sync().xp, 0);
+assert(!wake(sync()));
+assert.equal(store.care(), null);
+const earn = (first, length) => {
+  for (let i = first; i < first + length; i++) assert(store.reward(`review:${i}`));
+};
+
+earn(0, 9);
+assert(!store.reward('review:0'));
+assert.equal(sync().earned.length, 9);
+assert.equal(store.care(), null);
+earn(9, 1);
+assert(store.care().woke);
+assert(wake(sync()));
+assert.equal(sync().mood, 60);
+assert.equal(sync().points, 0);
+earn(10, 50);
+assert(!store.care().grew);
+assert.equal(sync().mood, 70);
+assert.equal(sync().xp, 0);
+assert(store.care().grew);
+assert.equal(sync().mood, 80);
+assert.equal(sync().xp, 5);
+assert(!store.care().grew);
+assert(!store.care().grew);
+assert.equal(sync().mood, 100);
+assert.equal(store.care(), null);
+assert.equal(sync().points, 10);
+store.rename('  新名字  ');
+
+date = '2026-12-19';
+assert.equal(sync().mood, 70);
+assert(!wake(sync()), '新的一天心情即使高于 60，也先睡觉，需兑换后醒来');
+assert.equal(sync().earned.length, 0);
+const secondTab = createStore('cat', () => date);
+assert.equal(secondTab.sync().name, '新名字');
+assert.equal(secondTab.sync().points, 10);
+assert.equal(secondTab.care().woke, true);
+assert.equal(sync().xp, 10);
+assert(wake(sync()));
+earn(0, 1);
+assert(!secondTab.reward('review:0'));
+
+date = '2026-12-24';
+assert.equal(sync().mood, 50);
+assert.equal(sync().xp, 10);
+assert.equal(sync().points, 1);
+assert(!wake(sync()));
+assert.equal(sync().earned.length, 0);
+console.log('小猫规则检查通过：初始零积分与零经验、每日扣减与下限、唤醒、成长、积分去重、跨天与刷新。');

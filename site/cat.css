@@ -1,0 +1,107 @@
+.nav-group a[data-route="cat"][aria-current="page"] { background: #79583c; border-color: #efc58342; }
+.nav-group a[data-route="cat"][aria-current="page"]::before { background: #e8b574; }
+.nav-group a[data-route="cat"] .icon { color: #f2c58d; }
+.pet-page { max-width: 1030px; margin-inline: auto; }
+.pet-heading { display: flex; justify-content: space-between; align-items: end; gap: 10px 16px; margin: 2px 0 18px; }
+.pet-heading h1 { margin-top: 5px; font-size: clamp(29px, 5vw, 44px); letter-spacing: -.035em; line-height: 1.24; }
+.pet-heading p { margin-top: 4px; color: var(--muted); }
+.pet-kicker { color: #6b5134; background: #f5ead8; border-color: #ecddc7; }
+.button.pet-rename { min-height: 44px; border-radius: 24px; white-space: nowrap; }
+.pet-hero { position: relative; display: grid; grid-template-columns: clamp(92px, 15vw, 166px) minmax(0, 1fr); align-items: center;
+  gap: 12px clamp(12px, 3vw, 30px); padding: clamp(15px, 2.6vw, 28px); overflow: hidden; isolation: isolate;
+  border: 1px solid #526753; border-radius: 21px; color: #fff5e5;
+  background: radial-gradient(ellipse at 16% 10%, #3a5947, #284638 55%, #203b30 100%); box-shadow: 0 5px 16px #203c2d1c; }
+.pet-hero.has-painted-background { background: linear-gradient(90deg, #1c372e66, #1933294d 65%, #1b352914),
+  url('cat-hero-bg.webp') center right / cover no-repeat #284638; }
+.pet-hero-mark { position: absolute; z-index: -1; right: clamp(5px, 6vw, 75px); bottom: -27px; color: #d6ba82; opacity: .13;
+  transform: rotate(-16deg); pointer-events: none; }
+.pet-hero-mark .icon { width: clamp(100px, 18vw, 183px); height: auto; stroke-width: .8; }
+.pet-hero-copy { min-width: 0; }
+.pet-hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; }
+.pet-status { display: inline-flex; align-items: center; gap: 4px; border-radius: 100px; border: 1px solid #d8d5b85c;
+  padding: 2px 7px; background: #0e221c55; color: #ffe3a8; font-size: 11px; font-weight: 660; white-space: nowrap; }
+.pet-status.is-awake { background: #f0cb8c; border-color: #f1d69b; color: #4c3521; }
+.pet-status .icon { width: 13px; height: 13px; }
+.pet-hero h2 { margin-bottom: 5px; font-size: clamp(25px, 4vw, 43px); line-height: 1.17; letter-spacing: .025em; overflow-wrap: anywhere; }
+.pet-stage-label { color: #e2ead6; font-size: 13px; font-weight: 600; }
+.pet-stage-label span { padding-inline: 3px; color: #e9bb76; }
+.pet-hero-progress { display: flex; align-items: center; gap: 4px 9px; max-width: 280px; margin-top: 9px;
+  color: #f2ddba; font-size: 12px; font-variant-numeric: tabular-nums; }
+.pet-hero-progress .pet-meter { --meter-color: #f4d9a9; --meter-track: #162f25; flex: 1; min-width: 0; margin: 0; overflow: hidden; }
+.pet-hero-progress span { flex: none; }
+.pet-speech { width: fit-content; margin-top: 9px; padding: 4px 8px; border-radius: 0 8px 8px; background: #142e2496;
+  color: #fff0d2; font-size: 12px; }
+.pet-scene { min-width: 0; }
+.pet-cat-button, .pet-cat-still { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; overflow: hidden;
+  width: 100%; aspect-ratio: 1; padding: 0; border: 2px solid #a5916e; border-radius: 50%;
+  background: radial-gradient(ellipse at 52% 32%, #635440, #3d362c 76%);
+  box-shadow: 0 3px 10px #14251bb0, inset 0 0 0 4px #d1bb791c; }
+.pet-cat-button:focus-visible { outline-color: #ffe3a8; outline-offset: 3px; }
+.pet-cat-button:hover .pet-cat-art { transform: translateY(-4px); }
+.pet-cat-art { display: block; width: 100%; height: auto; transition: transform .22s ease-out; }
+.pet-cat-art.pet-cat-fallback { width: 136%; max-width: none; }
+.pet-cat-art[hidden], .pet-lettering [hidden] { display: none; }
+.pet-cat-art.is-playing { animation: pet-hop .45s ease-in-out; }
+@keyframes pet-hop { 38% { transform: translateY(-14px) rotate(-4deg); } 72% { transform: translateY(2px) rotate(2deg); } }
+.pet-lettering { grid-column: 1 / -1; min-height: 28px; display: flex; align-items: center; }
+.pet-lettering-art { display: block; max-width: min(100%, 300px); max-height: 42px; object-fit: contain; }
+.pet-lettering-copy { color: #f0cc95; font: 600 clamp(17px, 2.4vw, 23px)/1.45 'Kaiti SC', STKaiti, KaiTi, serif; }
+.pet-lettering-copy .icon { width: .67em; height: .67em; fill: currentColor; }
+
+.pet-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 14px; margin: 14px 0; }
+.pet-card { min-width: 0; padding: clamp(15px, 2.3vw, 24px); background: #fffdf8; border: 1px solid #ebe3d5;
+  border-radius: 19px; box-shadow: 0 4px 17px #53472a0a; }
+.pet-card-head { display: flex; align-items: center; gap: 10px; }
+.pet-card-head h2 { font-size: 18px; line-height: 1.25; }
+.pet-card-head p { margin-top: 4px; color: var(--muted); font-size: 12px; }
+.pet-icon { flex: 0 0 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; }
+.pet-icon .icon { width: 22px; height: 22px; }
+.pet-icon-heart { color: #8b4348; background: #f9e5e3; }
+.pet-icon-coin { color: #865621; background: #f8ebcd; }
+.pet-icon-leaf { color: #31573d; background: #e9efdd; }
+.pet-number { margin-left: auto; align-self: flex-start; text-align: right; flex: none; color: #294435;
+  font-size: clamp(21px, 3.2vw, 29px); line-height: 1.18; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.pet-number small { color: var(--muted); font-size: 11px; letter-spacing: 0; font-weight: 600; }
+.pet-meter { --meter-color: #7a9361; --meter-track: #ecede2; display: block; appearance: none; width: 100%; height: 9px;
+  margin-top: 15px; background: var(--meter-track); border: 0; border-radius: 100px; accent-color: var(--meter-color); }
+.pet-meter::-webkit-progress-bar { background: var(--meter-track); border-radius: inherit; }
+.pet-meter::-webkit-progress-value { background: var(--meter-color); border-radius: inherit; }
+.pet-meter::-moz-progress-bar { background: var(--meter-color); border-radius: inherit; }
+.pet-mood-meter { --meter-color: #d27c70; --meter-track: #f6e9e3; }
+.pet-mood-labels { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; margin-top: 7px; color: #76574c; font-size: 12px; }
+.pet-mood-labels .icon { width: 14px; height: 14px; }
+.button.pet-care { display: flex; flex-wrap: wrap; width: 100%; min-height: 44px; margin-top: 15px; border-color: #284a37;
+  background: #284a37; color: #fffaf0; font-weight: 700; }
+.button.pet-care:hover:not(:disabled) { background: #1f392d; }
+.button.pet-care:disabled { opacity: 1; color: #536451; background: #e9eddf; border-color: #e0e6d5; }
+.pet-care span { font-size: 11px; font-weight: 550; }
+.pet-caption { min-height: 1.55em; margin-top: 6px; color: var(--muted); font-size: 12px; }
+.pet-goal { margin-top: 14px; border: 1px solid #eee4ce; border-radius: 10px; padding: 9px 11px; background: #fbf5e7; font-size: 13px; }
+.pet-goal > div { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; flex-wrap: wrap; }
+.pet-goal span { color: #795322; font-size: 12px; font-weight: 640; }
+.pet-goal .pet-meter { --meter-color: #be8b46; --meter-track: #eee1c5; margin-top: 6px; height: 7px; }
+.pet-practice-links { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; }
+.pet-practice-links .button { flex: 1 0 auto; min-height: 44px; border-color: #e8e1d3; background: #fffdfa; }
+.pet-practice-links .button:hover { background: #f4f4e9; }
+.pet-stages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; padding: 0; margin: 13px 0 0; list-style: none; }
+.pet-stages li { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 9px 3px; border-radius: 12px; text-align: center;
+  background: #f4f3ec; color: #59625a; font-size: 13px; }
+.pet-stages li[aria-current="step"] { background: #fbefdc; color: #6a4729; outline: 1px solid #ead1ae; outline-offset: -1px; }
+.pet-stage-icon { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 50%; background: #e9e9de; }
+.pet-stages .reached .pet-stage-icon { background: #f0d3a3; color: #784c26; }
+.pet-stages small { font-size: 11px; }
+.pet-daily-note { margin: 11px 3px 0; color: var(--muted); font-size: 12px; }
+.pet-daily-note .icon { width: 14px; height: 14px; margin-right: 3px; }
+
+@media (max-width: 730px) { .pet-grid { grid-template-columns: 1fr; gap: 10px; margin-block: 10px; } }
+@media (max-width: 485px) {
+  .pet-heading { align-items: center; }
+  .pet-heading p { font-size: 13px; }
+  .button.pet-rename { padding-inline: 8px; font-size: 12px; }
+  .pet-rename .icon { width: 14px; height: 14px; }
+  .pet-hero { border-radius: 17px; }
+  .pet-hero-progress { margin-top: 6px; }
+  .pet-speech { font-size: 11px; margin-top: 6px; }
+}
+@media (max-width: 360px) { .pet-hero-progress { flex-wrap: wrap; } .pet-hero-progress .pet-meter { flex: 1 0 100%; } }
+@media (prefers-reduced-motion: reduce) { .pet-cat-art { animation: none !important; transition: none; } }

@@ -187,7 +187,7 @@
         answer: '△＝5，○＝2。', hint: '两个 △ 合起来是 10，先求一个 △ 是 5；再算 7－5＝2。' }
     ]
   };
-  const routes = { overview: '错题总览', garden: '知识园地', practice: '错题重练', extension: '举一反三', analysis: '错题分析', backup: '数据备份' };
+  const routes = { overview: '错题总览', garden: '知识园地', practice: '错题重练', extension: '举一反三', cat: '我的小猫', analysis: '错题分析', backup: '数据备份' };
   const fields = { title: 90, question: 1200, answer: 800, hint: 1000, source: 110, note: 280 };
   const maxRecords = 500;
   const paperPrefix = 'data:image/webp;base64,';
@@ -199,6 +199,7 @@
   const key = `little-math-notebook.${data.edition || 'demo'}.v2`;
   const activeVersionKey = `${key}.activeVersion`;
   const learningKey = `${key}.learning`;
+  const petKey = `${key}.cat`;
   const main = document.getElementById('main-content');
   const dialog = document.getElementById('dialog');
   const dialogContent = document.getElementById('dialog-content');
@@ -214,6 +215,9 @@
     const date = new Date();
     return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
   };
+  const cat = window.NotebookCat.createStore(petKey, today);
+  const reviewAnswers = window.NOTEBOOK_REVIEW_ANSWERS;
+  const reviewChecks = item => item && owns(reviewAnswers, item.id) ? reviewAnswers[item.id] : null;
 
   function validatePaper(paper, fail) {
     if (!paper || typeof paper !== 'object' || typeof paper.src !== 'string' || !paper.src.startsWith(paperPrefix)
@@ -337,6 +341,7 @@
   let extension = null;
   let modalTrigger;
   let toastTimer;
+  let petPlayCount = 0;
 
   function toast(text) {
     const box = $('#toast');
@@ -344,6 +349,17 @@
     box.classList.add('visible');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => box.classList.remove('visible'), 3200);
+  }
+
+  function rewardCorrect(id) {
+    if (!id) toast('答对啦！本轮看过答案，这道题不计积分。');
+    else if (cat.reward(id)) toast(`答对啦！小猫积分 +1${cat.temporary ? '（暂未保存）' : ''}`);
+    else toast('答对啦！这道题今天已经拿过积分。');
+  }
+
+  function catView() {
+    const state = cat.sync();
+    return window.NotebookCat.view(state, { icon, esc, temporary: cat.temporary });
   }
 
   function saveLearning(next, message) {
@@ -508,27 +524,39 @@
     </form>`;
   }
 
+  function practiceItem() {
+    const id = practice.ids[practice.index];
+    return practice.mode === 'sample' ? byTopic[id] : records.find(item => item.id === id);
+  }
+
   function practiceView() {
-    const heading = pageHeading('错题重练', '先自己做一遍，再看答案。能说清怎么想，就标记掌握。', 'pen');
+    const heading = pageHeading('错题重练', '先独立做题，提交答对就能攒小猫积分；看过答案后可以自评掌握。', 'pen');
     const cta = extensionCta();
     const mode = practice.mode;
-    const item = mode === 'sample' ? byTopic[practice.ids[practice.index]] : records.find(r => r.id === practice.ids[practice.index]);
+    const item = practiceItem();
     if (!item) {
       const hasSession = practice.ids.length > 0;
+      const canReviewMastered = records.some(item => item.status === 'mastered' && reviewChecks(item));
       return heading + `<div class="panel practice-shell"><h2>${hasSession ? '这一轮练完啦！' : '暂时没有待复习的题'}</h2>
-        <p>${hasSession ? `这一轮已完成 ${practice.finished} 道。${mode === 'sample' ? '同类练习不会改动错题掌握状态。' : '没掌握的题会留到下一轮。'}` : '可以从知识园地挑一道同类题，也可以先录入错题。'}</p>
-        <div class="button-row">${counts().pending ? `<button class="button primary" data-action="start">${icon('play')}开始新一轮</button>` : ''}<a class="button" href="#overview">${icon('left')}返回错题总览</a><a class="button" href="#garden">去知识园地</a></div></div>${cta}`;
+        <p>${hasSession ? `这一轮已完成 ${practice.finished} 道。${mode === 'sample' ? '同类练习不会改动错题掌握状态。' : '没掌握的题会留到下一轮。'}` : '可以复习已经掌握的错题，或从知识园地挑一道同类题。'}</p>
+        <div class="button-row">${counts().pending ? `<button class="button primary" data-action="start">${icon('play')}开始新一轮</button>` : ''}
+          ${canReviewMastered ? `<button class="button" data-action="review-mastered">${icon('pen')}再练已掌握的题</button>` : ''}
+          <a class="button" href="#overview">${icon('left')}返回错题总览</a><a class="button" href="#garden">去知识园地</a></div></div>${cta}`;
     }
+    const checks = mode === 'sample' ? null : reviewChecks(item);
+    const work = checks && !practice.revealed ? answerForm(checks, practice, 'review-response', 'review-work') : '';
+    const notes = !checks || checks.some(check => check.explain) ? `<label class="review-notes">我的想法（选填）
+      <textarea id="attempt" maxlength="500" rows="2" placeholder="也可以在练习纸上算一算">${esc(practice.response)}</textarea></label>` : '';
     return heading + `<div class="panel practice-shell">
       <div class="practice-head">${tag(mode === 'sample' ? item.id : item.category)}<span>${mode === 'sample' ? '同类练习' : '错题'} · 第 ${practice.index + 1} / ${practice.ids.length} 道</span></div>
       ${questionView(item, true)}
-      <label>我的想法（选填）<textarea id="attempt" maxlength="500" rows="2" placeholder="也可以在练习纸上算一算">${esc(practice.response)}</textarea></label>
+      ${work}${notes}
       ${practice.revealed ? `<div class="answer-block long-text" id="practice-answer" tabindex="-1"><strong>参考答案</strong><p>${esc(item.answer)}</p>${item.hint ? `<p>怎么想：${esc(item.hint)}</p>` : ''}</div>` : ''}
-      <div class="button-row">${!practice.revealed ? `<button class="button primary" data-action="reveal">${icon('eye')}查看答案</button>`
+      <div class="button-row">${!practice.revealed ? `<button class="button${checks ? '' : ' primary'}" data-action="reveal">${icon('eye')}查看答案</button>`
         : mode === 'sample' ? `<button class="button primary" data-action="next-sample">${icon('check')}完成这题</button>`
           : `<button class="button primary" data-action="mark" data-key="mastered">${icon('check')}标记已掌握</button><button class="button" data-action="mark" data-key="pending">${icon('clock')}继续巩固</button>`}
         <button class="text-link" data-action="skip">${icon('arrow')}跳过这题</button>
-      </div></div>${cta}`;
+      </div><p class="review-tools">${checks ? '先提交再看答案；看过后，本轮这道题不计积分。' : '这道题需要自主核对，不计积分。'} <a class="text-link" href="#cat">去看小猫 ${icon('paw')}</a></p></div>${cta}`;
   }
 
   function wrongTopics() {
@@ -552,8 +580,9 @@
       const bank = analogBank[topic.id];
       const offset = (seed + topic.id.length * 37) % bank.length;
       for (let i = 0; i < Math.min(perTopic, bank.length); i++) {
-        const item = bank[(offset + i) % bank.length];
-        questions.push({ ...item, topicId: topic.id, responses: item.checks.map(() => ''), result: '' });
+        const index = (offset + i) % bank.length;
+        const item = bank[index];
+        questions.push({ ...item, topicId: topic.id, rewardId: `extension:${topic.id}:${index}`, responses: [], result: '', peeked: false });
       }
     }
     extension = { seed, wrong, questions };
@@ -564,73 +593,98 @@
   };
 
   function isCorrectResponse(response, check) {
-    const text = response.normalize('NFKC').trim().replace(/[。.!！]+$/u, '').trim();
-    if (Array.isArray(check.value)) return check.value.includes(text);
+    const text = response.normalize('NFKC').trim().replace(/[。.!！]+$/u, '').trim().replace(/[−–]/g, '-');
+    if (check.numbers) {
+      const parts = text.split(check.ordered ? /[>、,;\s]+/u : /[、,;\s]+/u);
+      if (parts.length !== check.numbers.length || !parts.every(part => /^\d+$/.test(part))) return false;
+      const numbers = parts.map(Number);
+      if (!check.ordered) numbers.sort((a, b) => a - b);
+      return numbers.every((value, i) => value === check.numbers[i]);
+    }
+    if (Array.isArray(check.value)) return check.value.includes(text.replace(/\s+/g, ''));
     const isNumber = value => /^\d+$/.test(value) && Number(value) === check.value;
     if (!check.unit) return isNumber(text);
 
-    const expression = text.replace(/^答:\s*/u, '').replace(/\s+/g, '').replace(/[−–]/g, '-').replace(/[xX*]/g, '×');
+    const expression = text.replace(/^答:\s*/u, '').replace(/\s+/g, '').replace(/[xX*]/g, '×');
     const isQuantity = value => isNumber(value.replace(new RegExp(`(?:${check.unit}|\\(${check.unit}\\))$`, 'u'), ''));
     const sides = expression.split('=');
-    if (sides.length === 1) return isQuantity(expression) || check.expressions.includes(expression);
+    if (sides.length === 1) return (!check.equationOnly && isQuantity(expression)) || check.expressions.includes(expression);
     if (sides.length !== 2) return false;
     const [left, right] = sides;
     return (check.expressions.includes(left) && isQuantity(right)) || (check.expressions.includes(right) && isQuantity(left));
   }
 
-  function extensionQuestion(question, index) {
-    const fields = question.checks.map((check, part) => {
-      const id = `extension-response-${index}-${part}`;
+  function answerForm(checks, attempt, prefix, className, promptId) {
+    const fields = checks.map((check, part) => {
+      const id = `${prefix}-${part}`;
       const numeric = typeof check.value === 'number' && !check.unit;
-      const placeholder = numeric ? '填数字' : check.unit ? '填数字或算式' : '填图形名称';
+      const placeholder = numeric ? '填数字' : check.numbers ? '填数字，用标点隔开' : check.equationOnly ? '填算式' : check.unit ? '填数字或算式' : '在这里填答案';
       return `<div class="extension-field"><label for="${id}">${check.label ?? '我的答案'}</label>
         <input id="${id}" class="extension-response" type="text"${numeric ? ' inputmode="numeric"' : ''}
-          aria-describedby="extension-prompt-${index}" autocomplete="off" maxlength="${numeric ? 3 : 80}"
-          placeholder="${placeholder}" value="${esc(question.responses[part])}"><span class="answer-line" aria-hidden="true"></span></div>`;
+          ${promptId ? `aria-describedby="${promptId}"` : ''} autocomplete="off" maxlength="${numeric ? 3 : 80}"
+          placeholder="${placeholder}" value="${esc(attempt.responses[part])}"><span class="answer-line" aria-hidden="true"></span></div>`;
     }).join('');
+    return `<form class="extension-work${className ? ` ${className}` : ''}">
+      ${checks.length === 1 ? fields : `<fieldset><legend>我的答案</legend><div class="extension-fields">${fields}</div></fieldset>`}
+      <div class="extension-submit"><button class="button primary" type="submit">${icon('check')}提交答案</button>
+        <p class="extension-feedback" role="status" data-result="${attempt.result}">${extensionFeedback[attempt.result]}</p></div>
+    </form>`;
+  }
+
+  function extensionQuestion(question, index) {
+    const promptId = `extension-prompt-${index}`;
     return `<article class="panel extension-card"><div class="extension-head"><span class="extension-num">${String(index + 1).padStart(2, '0')}</span>${tag(question.topicId)}<strong>${esc(question.title)}</strong></div>
-      <p class="extension-prompt" id="extension-prompt-${index}">${esc(question.prompt)}</p>
+      <p class="extension-prompt" id="${promptId}">${esc(question.prompt)}</p>
       <figure class="figure-box">${question.figure}</figure>
-      <form class="extension-work" data-extension-question="${index}">
-        ${question.checks.length === 1 ? fields : `<fieldset><legend>我的答案</legend><div class="extension-fields">${fields}</div></fieldset>`}
-        <div class="extension-submit"><button class="button primary" type="submit">${icon('check')}提交答案</button>
-          <p class="extension-feedback" role="status" data-result="${question.result}">${extensionFeedback[question.result]}</p></div>
-      </form>
-      <details class="extension-answer"><summary>看答案与思路</summary><div class="answer-block"><strong>参考答案</strong><p>${esc(question.answer)}</p><p>怎么想：${esc(question.hint)}</p></div></details>
+      <div data-extension-question="${index}">${answerForm(question.checks, question, `extension-response-${index}`, '', promptId)}
+        <details class="extension-answer"><summary>看答案与思路</summary><div class="answer-block"><strong>参考答案</strong><p>${esc(question.answer)}</p><p>怎么想：${esc(question.hint)}</p><p class="form-note">看过答案后，本轮这道题不计积分。</p></div></details></div>
     </article>`;
   }
 
-  function updateExtensionResult(form, submitted) {
-    const question = extension?.questions[form.dataset.extensionQuestion];
-    if (!question) return;
+  function updateAnswer(form, { attempt, checks, rewardId }, submitted) {
     const inputs = [...form.querySelectorAll('.extension-response')];
-    question.responses = inputs.map(input => input.value);
+    attempt.responses = inputs.map(input => input.value);
     const empty = submitted && inputs.find(input => !input.value.trim());
-    if (!submitted) question.result = '';
-    else if (empty) question.result = 'empty';
-    else question.result = question.checks.every((check, i) => isCorrectResponse(question.responses[i], check)) ? 'correct' : 'incorrect';
+    if (!submitted) attempt.result = '';
+    else if (empty) attempt.result = 'empty';
+    else attempt.result = checks.every((check, i) => isCorrectResponse(attempt.responses[i], check)) ? 'correct' : 'incorrect';
     const feedback = $('.extension-feedback', form);
-    feedback.dataset.result = question.result;
-    feedback.textContent = extensionFeedback[question.result];
+    feedback.dataset.result = attempt.result;
+    feedback.textContent = extensionFeedback[attempt.result];
     if (empty) empty.focus();
+    if (attempt.result === 'correct') rewardCorrect(rewardId);
+  }
+
+  function answerContext(form) {
+    if (route === 'practice' && form.matches('.review-work') && !practice.revealed) {
+      const item = practiceItem();
+      const checks = reviewChecks(item);
+      if (checks) return { attempt: practice, checks, rewardId: `review:${item.id}` };
+    }
+    if (route === 'extension') {
+      const wrapper = form.closest('[data-extension-question]');
+      const item = extension?.questions[wrapper?.dataset.extensionQuestion];
+      if (item) return { attempt: item, checks: item.checks, rewardId: item.peeked || $('.extension-answer', wrapper).open ? null : item.rewardId };
+    }
+    return null;
   }
 
   function extensionView() {
     const wrong = wrongTopics();
     if (!extension || wrong.length !== extension.wrong.length || wrong.some((topic, i) => topic !== extension.wrong[i])) newExtension(wrong);
-    const heading = pageHeading('举一反三', '先看图想一想，把答案写在每道题下面。', 'spark');
+    const heading = pageHeading('举一反三', '先看图想一想，独立提交并答对，每道题可以攒 1 小猫积分。', 'spark');
     if (!extension.questions.length) {
       return heading + `<div class="panel"><h2>暂时没有可举一反三的错题</h2>
         <p>把错题状态改为「待复习」后，这里会自动按错的知识点生成新题。</p>
         <div class="button-row"><a class="button" href="#overview">${icon('left')}返回错题总览</a><a class="button" href="#practice">去错题重练</a></div></div>`;
     }
-    return heading + `<div class="panel extension-tools"><div class="extension-summary"><strong>本次针对</strong><span class="chips">${extension.wrong.map(topic => `<span class="chip ${topic.tone}">${topic.label}</span>`).join('')}</span><p>共 ${extension.questions.length} 道题。答案随本轮暂存，重新出题会清空本轮作答。</p></div>
+    return heading + `<div class="panel extension-tools"><div class="extension-summary"><strong>本次针对</strong><span class="chips">${extension.wrong.map(topic => `<span class="chip ${topic.tone}">${topic.label}</span>`).join('')}</span><p>共 ${extension.questions.length} 道题。答案随本轮暂存，重新出题会清空本轮作答。 <a class="text-link" href="#cat">去看小猫 ${icon('paw')}</a></p></div>
       <div class="button-row"><button class="button" data-action="extension-refresh">${icon('spark')}重新出题</button><button class="button" data-action="extension-print">${icon('download')}打印 / 存为 PDF</button></div></div>
       <div class="extension-list">${extension.questions.map(extensionQuestion).join('')}</div>`;
   }
 
   function newPractice(ids, mode = 'review') {
-    practice = { ids: ids ?? ordered().filter(item => item.status === 'pending').map(item => item.id), mode, index: 0, finished: 0, revealed: false, response: '' };
+    practice = { ids: ids ?? ordered().filter(item => item.status === 'pending').map(item => item.id), mode, index: 0, finished: 0, revealed: false, response: '', responses: [], result: '' };
   }
 
   function nextQuestion(completed) {
@@ -638,6 +692,8 @@
     if (completed) practice.finished++;
     practice.revealed = false;
     practice.response = '';
+    practice.responses = [];
+    practice.result = '';
     renderRoute('practice');
     main.focus({ preventScroll: true });
     window.scrollTo(0, 0);
@@ -651,7 +707,7 @@
     each('[data-route]', link => link.dataset.route === name ? link.setAttribute('aria-current', 'page') : link.removeAttribute('aria-current'));
     if (name === 'practice' && !practice) newPractice();
     main.innerHTML = (storageError ? `<div class="storage-alert" role="alert">${esc(storageError)}</div>` : '')
-      + ({ overview, garden, practice: practiceView, extension: extensionView, analysis, backup })[name]();
+      + ({ overview, garden, practice: practiceView, extension: extensionView, cat: catView, analysis, backup })[name]();
     if (name === 'overview') renderList();
   }
 
@@ -718,9 +774,35 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function careForCat() {
+    const outcome = cat.care();
+    renderRoute('cat');
+    if (!outcome) return;
+    const { moodGain, grew, woke } = outcome;
+    toast(`心情 +${moodGain}${grew ? ' · 成长经验 +5' : ''}${woke ? ' · 小猫醒来啦！' : ''}`);
+    const careButton = $('[data-action="pet-care"]');
+    (careButton.disabled ? $('[data-action="pet-play"]') : careButton)?.focus({ preventScroll: true });
+  }
+
+  function playWithCat(button) {
+    if (!window.NotebookCat.wake(cat.sync())) { renderRoute('cat'); return; }
+    const lines = ['咕噜咕噜～好喜欢被摸摸！', '喵！今天也一起加油吧。', '伸个懒腰，再给你击个掌！'];
+    const art = $('.pet-cat-art:not([hidden])', button);
+    art.classList.remove('is-playing');
+    void art.getBoundingClientRect();
+    art.classList.add('is-playing');
+    $('#pet-speech').textContent = lines[petPlayCount++ % lines.length];
+  }
+
   const actions = {
     close: () => dialog.close(),
     start: () => { newPractice(); if (route === 'practice') renderRoute(route); else go('practice'); },
+    'review-mastered': () => {
+      newPractice(ordered().filter(item => item.status === 'mastered' && reviewChecks(item)).map(item => item.id));
+      renderRoute('practice');
+      main.focus();
+      window.scrollTo(0, 0);
+    },
     'start-one': id => { newPractice([id]); go('practice'); },
     'confirm-one': id => { setStatus(id, 'pending'); renderRoute('overview'); },
     'show-row': (_, button) => {
@@ -741,6 +823,11 @@
     'start-extension': () => go('extension'),
     'extension-refresh': () => { newExtension(); renderRoute('extension'); $('[data-action="extension-refresh"]')?.focus(); },
     'extension-print': () => window.print(),
+    'pet-care': careForCat,
+    'pet-play': (_, button) => playWithCat(button),
+    'pet-rename': (_, button) => modal('给小猫改名', `<form id="pet-name-form">
+      <label class="form-field">小猫的名字<input name="name" type="text" required maxlength="12" value="${esc(cat.sync().name)}" autofocus></label>
+      <div class="button-row"><button class="button primary" type="submit">${icon('check')}保存名字</button></div></form>`, button),
     reveal: () => {
       practice.revealed = true;
       renderRoute('practice');
@@ -765,6 +852,8 @@
       const version = versionById.get(pendingVersion);
       if (!version || version.id === activeVersion) return;
       saveActiveVersion(version.id, `已切换到「${version.label}」`);
+      practice = null;
+      extension = null;
       renderRoute('backup');
     }
   };
@@ -777,8 +866,17 @@
   document.addEventListener('input', event => {
     if (event.target.id === 'query') { filters.q = event.target.value; filters.limit = pageSize; renderList(); }
     if (event.target.id === 'attempt' && practice) practice.response = event.target.value;
-    if (route === 'extension' && event.target.matches('.extension-response')) updateExtensionResult(event.target.form, false);
+    if (event.target.matches('.extension-response')) {
+      const form = event.target.form;
+      const context = answerContext(form);
+      if (context) updateAnswer(form, context, false);
+    }
   });
+  document.addEventListener('toggle', event => {
+    if (!event.target.matches('.extension-answer') || !event.target.open) return;
+    const item = extension?.questions[event.target.closest('[data-extension-question]').dataset.extensionQuestion];
+    if (item) item.peeked = true;
+  }, true);
   document.addEventListener('change', event => {
     if (event.target.id === 'category') { filters.category = event.target.value; filters.limit = pageSize; renderList(); }
     if (event.target.dataset.action === 'select-version') {
@@ -808,9 +906,20 @@
 
   document.addEventListener('submit', async event => {
     const form = event.target;
-    if (route === 'extension' && form.matches('.extension-work')) {
+    if (form.matches('.extension-work')) {
       event.preventDefault();
-      updateExtensionResult(form, true);
+      const context = answerContext(form);
+      if (context) updateAnswer(form, context, true);
+      return;
+    }
+    if (form.id === 'pet-name-form') {
+      event.preventDefault();
+      const input = form.elements.name;
+      if (!input.value.trim()) { input.value = ''; input.reportValidity(); return; }
+      cat.rename(input.value);
+      dialog.close();
+      renderRoute('cat');
+      $('[data-action="pet-rename"]').focus({ preventScroll: true });
       return;
     }
     if (form.id === 'learning-import-form') {
@@ -840,6 +949,28 @@
     const name = location.hash.slice(1);
     go(owns(routes, name) ? name : 'overview');
   });
+  function refreshCatDay() {
+    if (route === 'cat' && $('.pet-page').dataset.petDay !== today()) renderRoute('cat');
+  }
+
+  function scheduleCatDay() {
+    const next = new Date();
+    next.setHours(24, 0, 0, 100);
+    setTimeout(() => { refreshCatDay(); scheduleCatDay(); }, next.getTime() - Date.now());
+  }
+
+  window.addEventListener('focus', refreshCatDay);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshCatDay(); });
+  window.addEventListener('storage', event => {
+    if (route === 'cat' && (event.key === petKey || event.key === null)) renderRoute('cat');
+  });
+  main.addEventListener('error', event => {
+    const image = event.target;
+    if (!image.matches('img[data-pet-art-fallback]')) return;
+    image.hidden = true;
+    image.nextElementSibling.removeAttribute('hidden');
+  }, true);
   const initial = location.hash.slice(1);
   renderRoute(owns(routes, initial) ? initial : 'overview');
+  scheduleCatDay();
 })();
