@@ -65,10 +65,10 @@
           <a href="#garden" data-route="garden"><svg class="icon"><use href="#i-leaf"/></svg><span>知识园地</span></a>
           <a href="#practice" data-route="practice"><svg class="icon"><use href="#i-pen"/></svg><span>错题重练</span></a>
           <a href="#extension" data-route="extension"><svg class="icon"><use href="#i-spark"/></svg><span>举一反三</span></a>
-          <a href="#cat" data-route="cat"><svg class="icon"><use href="#i-paw"/></svg><span>我的小猫</span></a>
           <a href="#analysis" data-route="analysis"><svg class="icon"><use href="#i-chart"/></svg><span>错题分析</span></a>
         </div>
-        <div class="nav-group management"><p>家长工具</p>
+        <div class="nav-group management" role="group" aria-labelledby="sidebar-tools-label"><p id="sidebar-tools-label">家长工具</p>
+          <a href="#cat" data-route="cat"><svg class="icon"><use href="#i-paw"/></svg><span>我的小猫</span></a>
           <a href="#backup" data-route="backup"><svg class="icon"><use href="#i-box"/></svg><span>数据备份</span></a>
         </div>
       </nav>
@@ -81,7 +81,10 @@
       <header class="topbar"><div class="top-inner">
         <div class="breadcrumbs"><svg class="icon"><use href="#i-home"/></svg><span>学习空间</span><svg class="icon crumb-arrow"><use href="#i-chevron"/></svg><strong id="crumb">错题总览</strong></div>
         <div class="top-info" id="edition"></div>
-        <a class="compact-backup" href="#backup" data-route="backup" aria-label="数据备份" title="数据备份"><svg class="icon"><use href="#i-box"/></svg></a>
+        <nav class="compact-tools" aria-label="家长工具">
+          <a href="#cat" data-route="cat"><svg class="icon" aria-hidden="true"><use href="#i-paw"/></svg><span>我的小猫</span></a>
+          <a href="#backup" data-route="backup"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><span>数据备份</span></a>
+        </nav>
       </div></header>
       <main id="main-content" class="main" tabindex="-1"></main>
       <footer class="footer">小小数学本 <span>·</span> 把每一道错题变成会做的题</footer>

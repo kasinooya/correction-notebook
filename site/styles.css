@@ -66,7 +66,7 @@ svg { vertical-align: middle; }
 .breadcrumbs strong { color: var(--ink); font-weight: 650; }
 .breadcrumbs > .icon, .top-info > .icon { width: 15px; height: 15px; color: #4d6654; }
 .breadcrumbs .crumb-arrow { width: 12px; height: 12px; color: #879287; }
-.compact-backup { display: none; }
+.compact-tools { display: none; }
 .main { padding: 27px 0 0; flex-grow: 1; min-height: 0; }
 .main:focus { outline: none; }
 .footer { text-align: center; color: var(--muted); font-size: 12px; padding: 25px 0 max(22px, var(--safe-bottom)); }
@@ -326,19 +326,26 @@ dialog.wide { width: min(1160px, calc(100% - 2 * max(12px, var(--safe-left), var
   .brand-mark { width: 33px; height: 33px; border-radius: 9px; }
   .brand-mark .icon { width: 20px; height: 20px; }
   .side-nav { flex: 1; min-width: 0; }
-  .nav-group:not(.management) { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 2px; }
+  .nav-group:not(.management) { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 2px; }
   .nav-group a { justify-content: center; flex-direction: column; gap: 2px; padding: 4px 0; margin: 0; min-height: 46px; border-radius: 7px; font-size: clamp(10px, 2.85vw, 11px); white-space: nowrap; }
   .nav-group a .icon { width: 18px; height: 18px; }
   .nav-group a[aria-current="page"]::before { display: none; }
   .workspace { padding-left: var(--safe-left); }
-  .topbar { padding-top: 0; }
+  .topbar { padding-top: 0; border-top: 1px solid #496453; }
   .top-inner { min-height: 44px; gap: 6px; }
   .breadcrumbs { flex: 1; gap: 5px; }
   .top-info { font-size: 10px; }
   .top-info .icon { display: none; }
-  .compact-backup { display: grid; place-items: center; flex: 0 0 44px; height: 44px; color: var(--green); border-radius: 7px; }
-  .compact-backup[aria-current="page"] { background: #e2efdf; }
+  .compact-tools { display: flex; flex: none; gap: 2px; }
+  .compact-tools a { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 1px;
+    min-width: 47px; min-height: 44px; color: var(--green); border-radius: 7px; font-size: 10px; white-space: nowrap; }
+  .compact-tools .icon { width: 16px; height: 16px; }
+  .compact-tools a[aria-current="page"] { background: #e2efdf; }
+  .compact-tools a[data-route="cat"][aria-current="page"] { background: #f5ead8; color: #6b5134; }
   .main { padding-top: 14px; }
+}
+@media (max-width: 400px) {
+  .breadcrumbs > span, .breadcrumbs > .crumb-arrow { display: none; }
 }
 @media (max-width: 650px) {
   .hero { min-height: 175px; border-radius: 15px; padding: 14px 15px; }

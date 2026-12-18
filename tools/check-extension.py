@@ -125,7 +125,7 @@ def check_cat(browser, url):
         day = datetime(2026, 12, 18, 9, tzinfo=timezone.utc)
         page.clock.set_fixed_time(day)
         page.goto(url + '#cat')
-        cat = page.locator('[data-route="cat"]')
+        cat = page.get_by_role('link', name='我的小猫', exact=True)
         care = page.get_by_role('button', name='换好心情', exact=False)
         mood = page.get_by_role('progressbar', name='小猫心情')
         score = page.locator('.pet-points-card .pet-number')
@@ -227,6 +227,24 @@ def check_cat(browser, url):
         assert not errors, errors
 
 
+def check_cat_navigation(browser, url):
+    with browser.new_context(is_mobile=True, has_touch=True) as context:
+        page = context.new_page()
+        for width, height, compact in ((1280, 900, False), (820, 1180, False), (390, 844, True), (320, 720, True), (844, 390, True)):
+            page.set_viewport_size({'width': width, 'height': height})
+            page.goto(url)
+            group = page.locator('.compact-tools' if compact else '.management')
+            assert group.get_by_role('link').all_text_contents() == ['我的小猫', '数据备份']
+            expect(page.locator('.side-nav .nav-group:not(.management) [data-route="cat"]')).to_have_count(0)
+            for title, route in (('我的小猫', 'cat'), ('数据备份', 'backup')):
+                link = group.get_by_role('link', name=title)
+                expect(link).to_be_visible()
+                link.click()
+                expect(link).to_have_attribute('aria-current', 'page')
+                expect(page).to_have_url(f'{url}#{route}')
+                assert page.evaluate('document.documentElement.scrollWidth === document.documentElement.clientWidth')
+
+
 def check_cat_art(browser, url):
     with browser.new_context(viewport={'width': 390, 'height': 844}, timezone_id='Asia/Shanghai') as context:
         page = context.new_page()
@@ -309,11 +327,13 @@ if __name__ == '__main__':
         with playwright.chromium.launch(channel='chrome') as browser:
             check(browser, url)
             check_cat(browser, url)
+            check_cat_navigation(browser, url)
             check_cat_art(browser, url)
         print(f'Chrome：{len(CASES)} 道举一反三题通过判题测试，小猫通过积分、互动、跨天与成长换图测试。')
         if args.webkit:
             with playwright.webkit.launch() as browser:
                 check(browser, url)
                 check_cat(browser, url)
+                check_cat_navigation(browser, url)
                 check_cat_art(browser, url)
             print(f'WebKit：{len(CASES)} 道举一反三题通过判题测试，小猫通过积分、互动、跨天与成长换图测试。')
