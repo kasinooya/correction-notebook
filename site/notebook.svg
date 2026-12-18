@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 394 240" fill="none">
+  <title>练习本与铅笔</title>
+  <defs>
+    <pattern id="paper" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M0 14V0H14" stroke="#e4e7d2" stroke-width=".9"/></pattern>
+    <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#b8c99e"/></pattern>
+    <clipPath id="page"><rect x="116" y="49" width="152" height="148" rx="10"/></clipPath>
+  </defs>
+  <path d="M264 25c41-6 85 23 89 65 4 38-11 83-55 108-41 24-115 22-157-3-40-23-57-64-43-99C114 55 220 31 264 25Z" fill="#e2ebd2"/>
+  <path d="M289 39c45 1 67 23 62 61-13-17-31-36-62-61Z" fill="url(#dots)"/>
+  <path d="M51 140v16m-8-8h16m272-94v14m-7-7h14M77 55v9m-4.5-4.5h9m276 90v11m-5.5-5.5h11" stroke="#7b9b6d" stroke-width="2.1" stroke-linecap="round"/>
+  <path d="M73 92c0 7-4 11-11 11 7 0 11 4 11 11 0-7 4-11 11-11-7 0-11-4-11-11Zm238-66c0 5-3 8-8 8 5 0 8 3 8 8 0-5 3-8 8-8-5 0-8-3-8-8Zm-1 151c0 7-4 11-11 11 7 0 11 4 11 11 0-7 4-11 11-11-7 0-11-4-11-11Z" fill="#d8a25b"/>
+  <circle cx="101" cy="53" r="3" fill="#d59a52"/><circle cx="336" cy="110" r="2.5" fill="#d59a52"/><circle cx="72" cy="173" r="2.5" fill="#9eb68d"/>
+  <path d="M102 194c-8-9-6-20-5-25 10 2 18 10 20 23-3-19 1-30 13-38 6 15 1 32-11 44M98 191c-8-6-15-7-23-4 6 10 15 15 29 15" fill="#b7ca9a"/>
+  <path d="M101 183c6 4 12 12 15 21" stroke="#8ba677" stroke-width="1.5" stroke-linecap="round"/>
+  <g transform="rotate(-10 195 125)">
+    <rect x="119" y="59" width="165" height="148" rx="12" fill="#526b46" opacity=".14"/>
+    <rect x="113" y="53" width="164" height="148" rx="12" fill="#658861"/>
+    <rect x="116" y="51" width="155" height="147" rx="10" fill="#e4e2c9"/>
+    <rect x="116" y="47" width="152" height="148" rx="10" fill="#fffdf1" stroke="#76966f" stroke-width="1.4"/>
+    <path clip-path="url(#page)" d="M131 49h135v145H131z" fill="url(#paper)"/>
+    <path d="M137 50v141" stroke="#e7bd9e" stroke-width="1.4"/>
+    <g stroke="#3d6046" stroke-width="3.4" stroke-linecap="round"><path d="M120 68h-11m11 21h-11m11 21h-11m11 21h-11m11 21h-11m11 21h-11"/></g>
+    <path d="M163 69h37" stroke="#a1b788" stroke-width="2" stroke-linecap="round"/>
+    <text x="151" y="105" fill="#365a40" font-family="Georgia, serif" font-size="27" font-style="italic" font-weight="bold">8 + 5</text>
+    <path d="m188 113-13 12m18-12 13 12" stroke="#b18151" stroke-width="1.7" stroke-linecap="round"/>
+    <text x="165" y="143" fill="#a4663e" font-family="Georgia, serif" font-size="18" font-style="italic">2</text>
+    <text x="202" y="143" fill="#a4663e" font-family="Georgia, serif" font-size="18" font-style="italic">3</text>
+    <text x="150" y="174" fill="#365a40" font-family="Georgia, serif" font-size="19" font-style="italic" font-weight="bold">10 + 3 = 13</text>
+    <path d="M231 157c26-4 33 16 9 22-19 5-27-9-12-19" stroke="#d39361" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(300 66) rotate(20)">
+    <path d="M6 0h6a5 5 0 0 1 5 5v14H1V5a5 5 0 0 1 5-5Z" fill="#d28776"/>
+    <path d="M1 17h16v12H1z" fill="#e9e1b2"/>
+    <path d="M1 27h16v95H1z" fill="#dfa75e"/>
+    <path d="M6 27h5v95H6z" fill="#f6cb7b"/>
+    <path d="M1 122h16l-8 17-8-17Z" fill="#e9c797"/>
+    <path d="m6 133 3 6 3-6H6Z" fill="#405140"/>
+    <path d="M1 22h16" stroke="#b4a17a" stroke-width="1.2"/>
+  </g>
+</svg>

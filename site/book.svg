@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>小小数学本</title>
+  <rect width="64" height="64" rx="17" fill="#274c37"/>
+  <path d="M32 20c-7-5-15-6-21-3v27c6-2 14-1 21 4 7-5 15-6 21-4V17c-6-3-14-2-21 3Z" fill="#e3edcf" stroke="#e3edcf" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M32 21v25M17 23c3-.4 6 .3 9 2m-9 5c3-.4 6 .3 9 2m12-7c3-1.7 6-2.4 9-2m-9 9c3-1.7 6-2.4 9-2" fill="none" stroke="#446446" stroke-width="2.3" stroke-linecap="round"/>
+</svg>
