@@ -250,6 +250,44 @@ def check(browser, url):
         assert not errors, errors
 
 
+def check_extension_layout(browser, url):
+    tablet_sizes = [(1376, 1032), (1032, 1376), (1194, 834), (834, 1194), (700, 950), (390, 844)]
+    for touch, sizes in [(True, tablet_sizes), (False, tablet_sizes[:1])]:
+        width, height = sizes[0]
+        with browser.new_context(viewport={'width': width, 'height': height}, is_mobile=touch, has_touch=touch) as context:
+            page = context.new_page()
+            page.goto(url + '#extension')
+
+            def check_widths(selectors):
+                for width, height in sizes:
+                    page.set_viewport_size({'width': width, 'height': height})
+                    assert page.evaluate('document.documentElement.scrollWidth === document.documentElement.clientWidth'), (width, height)
+                    main = page.locator('.main').bounding_box()
+                    for selector in selectors:
+                        for panel in page.locator(selector).all():
+                            rect = panel.bounding_box()
+                            assert abs(rect['x'] - main['x']) < 1, (selector, width, height, rect, main)
+                            assert abs(rect['width'] - main['width']) < 1, (selector, width, height, rect, main)
+
+            expect(page.locator('.extension-setup')).to_be_visible()
+            check_widths(['.extension-setup'])
+            page.set_viewport_size({'width': width, 'height': height})
+            page.get_by_role('checkbox', name='只练手动勾选的错题').check()
+            page.locator('#extension-setup input[value="park9-q4-6"]').check()
+            page.get_by_role('button', name='生成 10 道题').click()
+            expect(page.locator('.extension-card')).to_have_count(10)
+            check_widths(['.extension-tools', '.extension-list', '.extension-card'])
+
+            page.set_viewport_size({'width': width, 'height': height})
+            figure = page.locator('.extension-card .figure-svg').first
+            assert 520 < figure.bounding_box()['width'] <= 640
+            page.emulate_media(media='print')
+            expect(page.locator('.extension-tools')).to_be_hidden()
+            expect(page.locator('.extension-card .extension-response').first).to_be_hidden()
+            expect(page.locator('.extension-card .answer-line').first).to_be_visible()
+            assert 0 < figure.bounding_box()['height'] <= 150
+
+
 def check_extension_scope(browser, url):
     with browser.new_context(viewport={'width': 320, 'height': 760}, is_mobile=True, has_touch=True) as context:
         page = context.new_page()
@@ -710,6 +748,7 @@ if __name__ == '__main__':
         with playwright.chromium.launch(channel='chrome') as browser:
             check_review(browser, url)
             check(browser, url)
+            check_extension_layout(browser, url)
             check_extension_scope(browser, url)
             check_extension_papers(browser, url)
             check_two_step(browser, url)
@@ -722,6 +761,7 @@ if __name__ == '__main__':
             with playwright.webkit.launch() as browser:
                 check_review(browser, url)
                 check(browser, url)
+                check_extension_layout(browser, url)
                 check_extension_scope(browser, url)
                 check_extension_papers(browser, url)
                 check_two_step(browser, url)
