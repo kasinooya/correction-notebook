@@ -51,6 +51,9 @@ for (const record of records) {
   cropFiles.add(src.slice('paper-crops/'.length));
 }
 assert(cropFiles.size >= 23, '已收录的原卷题图缺失');
+for (const id of ['park11-a6-3-3', 'park11-b2', 'park12-a6-3-3', 'unit2-b2']) {
+  assert(records.find(record => record.id === id)?.paper, `11 月 27 日的原卷题图缺失：${id}`);
+}
 const crops = readdirSync(new URL('paper-crops/', directory), { withFileTypes: true });
 assert(crops.every(file => file.isFile()) && crops.length === cropFiles.size && crops.every(file => cropFiles.has(file.name)),
   '题图目录只能发布错题版本直接引用的普通 WebP 文件');

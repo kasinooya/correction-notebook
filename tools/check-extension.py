@@ -78,7 +78,12 @@ def check_review(browser, url):
         page.goto(url + '#backup')
         materials = page.locator('.version-materials')
         materials.locator('summary').click()
-        expect(materials.get_by_role('link')).to_have_count(32)
+        expect(materials.get_by_role('link')).to_have_count(36)
+        for record_id in ('park11-a6-3-3', 'park11-b2', 'park12-a6-3-3', 'unit2-b2'):
+            crop_link = materials.locator(f'a[href^="paper-crops/{record_id}-"]')
+            expect(crop_link).to_be_visible()
+            response = page.request.get(url + crop_link.get_attribute('href'))
+            assert response.ok and response.headers.get('content-type') == 'image/webp', record_id
         chair_link = materials.get_by_role('link', name='椅子够不够？')
         src = chair_link.get_attribute('href')
         assert src.startswith('paper-crops/park16-a8-4-')

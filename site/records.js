@@ -341,6 +341,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park11-a6-3-3",
+          "paper": {"src": "paper-crops/park11-a6-3-3-3c16efae4bba.webp", "width": 273, "height": 61, "page": 2, "text": "在括号里填上合适的数：（　）－4－3＝3。", "scope": "A级第 6 题第 3 行最后一格。"},
           "date": "2026-11-27",
           "category": "calc",
           "source": "数学乐园（11）· A 级第 6 题第 3 行最后一格",
@@ -351,6 +352,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park11-b2",
+          "paper": {"src": "paper-crops/park11-b2-f6bd14ca9d43.webp", "width": 1051, "height": 186, "page": 3, "text": "2. 想一想，填一填。\n一共有 9 个小朋友玩捉迷藏，已经找到了 3 个小朋友，还有（　）个小朋友没有被找到。"},
           "date": "2026-11-27",
           "category": "reading",
           "source": "数学乐园（11）· B 级第 2 题",
@@ -361,6 +363,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park12-a6-3-3",
+          "paper": {"src": "paper-crops/park12-a6-3-3-cbc437449627.webp", "width": 256, "height": 60, "page": 3, "text": "在方框里填数：□＋3＋2＝9。", "scope": "A级第 6 题第 3 行最后一格。"},
           "date": "2026-11-27",
           "category": "calc",
           "source": "数学乐园（12）· A 级第 6 题第 3 行最后一格",
@@ -371,6 +374,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "unit2-b2",
+          "paper": {"src": "paper-crops/unit2-b2-f67a769ce6af.webp", "width": 788, "height": 58, "page": 3, "text": "2. 找规律填数：2、3、5、8、12、（　）。"},
           "date": "2026-11-27",
           "category": "logic",
           "source": "一上数学单元练习单（二）· B 级第 2 题",
