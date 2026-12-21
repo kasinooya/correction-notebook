@@ -1,5 +1,5 @@
-// 站点数据为真实错题文本快照（2026-12-18，共 59 道）。
-// 不包含原题图、试卷扫描件、学生信息与任何学习状态；学习状态由访问者浏览器单独保存。
+// 站点数据为错题快照（2026-12-18，共 59 道），题图使用同站裁图链接。
+// 不包含整卷、学生信息与任何学习状态；学习状态由访问者浏览器单独保存。
 window.NOTEBOOK_DATA = {
   "edition": "school",
   "updated": "2026-12-18",
@@ -12,6 +12,7 @@ window.NOTEBOOK_DATA = {
       "records": [
         {
           "id": "park6-b1-1",
+          "paper": {"src": "paper-crops/park6-b1-1-a6e1e858b257.webp", "width": 762, "height": 79, "page": 3, "text": "梨＋2＝2＋7，梨＝（　）。"},
           "date": "2026-11-06",
           "category": "calc",
           "source": "数学乐园（6）· B 级第 1 题（1）",
@@ -22,6 +23,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park6-b1-2",
+          "paper": {"src": "paper-crops/park6-b1-2-7d802623d344.webp", "width": 762, "height": 72, "page": 3, "text": "7－苹果＝2＋4，苹果＝（　）。"},
           "date": "2026-11-06",
           "category": "calc",
           "source": "数学乐园（6）· B 级第 1 题（2）",
@@ -32,6 +34,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park6-b2-2",
+          "paper": {"src": "paper-crops/park6-b2-2-8ee39b7e2427.webp", "width": 1150, "height": 286, "page": 3, "text": "在可以用 9－5＝4 表示的图下面画 √。四幅图依次是：9 个圆圈中划去 5 个；桌上有桃和桃核，问还剩几个桃；一共 9 只小鸡，看得见 3 只；8 个瓶子，框住 3 个。", "scope": "这次重点判断第 2 幅图。"},
           "date": "2026-11-06",
           "category": "reading",
           "source": "数学乐园（6）· B 级第 2 题第 2 幅图",
@@ -102,6 +105,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park8-b3",
+          "paper": {"src": "paper-crops/park8-b3-475fe5a11006.webp", "width": 1138, "height": 298, "page": 3, "text": "图上有 5 个草莓。香蕉和草莓相差 3 个，香蕉画几个？在合适答案下面打 √：2 个、3 个、7 个、8 个。"},
           "date": "2026-11-06",
           "category": "reading",
           "source": "数学乐园（8）· B 级第 3 题",
@@ -112,6 +116,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park8-b4",
+          "paper": {"src": "paper-crops/park8-b4-81f05c1f107a.webp", "width": 1120, "height": 490, "page": 3, "text": "从轻到重，给四种蔬菜排次序。三个天平分别表示：白菜比两根胡萝卜重；四个青椒比一个茄子轻；两根胡萝卜与三个茄子一样重。"},
           "date": "2026-11-06",
           "category": "logic",
           "source": "数学乐园（8）· B 级第 4 题",
@@ -162,6 +167,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park9-q4-1",
+          "paper": {"src": "paper-crops/park9-q4-1-7f9825032d0e.webp", "width": 489, "height": 392, "page": 2, "text": "看图列式：左边飞来 3 只燕子，右边电线上停着 4 只。现在有几只燕子？□○□＝□"},
           "date": "2026-11-06",
           "category": "reading",
           "source": "数学乐园（9）· 第 4 题（1）",
@@ -172,6 +178,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park9-q4-6",
+          "paper": {"src": "paper-crops/park9-q4-6-5a9f53ba0947.webp", "width": 562, "height": 373, "page": 2, "text": "图上书包外有 1 本书，一共有 6 本书。书包里有几本？□○□＝□"},
           "date": "2026-11-06",
           "category": "reading",
           "source": "数学乐园（9）· 第 4 题（6）",
@@ -182,6 +189,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park9-q5-3-4",
+          "paper": {"src": "paper-crops/park9-q5-3-4-6d9df6b9e6ca.webp", "width": 947, "height": 443, "page": 3, "text": "一排图形：□ ○ ■ ● ★ ◇ △ ▲ ☆ ◆ ◎。④ 正中间的图形是（　），☆ 的右边有（　）个图形。", "scope": "重练第 ④ 小题。"},
           "date": "2026-11-06",
           "category": "position",
           "source": "数学乐园（9）· 第 5 题（3）④",
@@ -212,6 +220,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park9-q5-6",
+          "paper": {"src": "paper-crops/park9-q5-6-3e720a376891.webp", "width": 869, "height": 173, "page": 4, "text": "按顺序填数。第一行：□、2、□、□、8。第二行：□、4、□、2、□、□。", "scope": "这次重练两行的第一个格。"},
           "date": "2026-11-06",
           "category": "logic",
           "source": "数学乐园（9）· 第 5 题（6）两行第一个格",
@@ -372,6 +381,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park16-a8-4",
+          "paper": {"src": "paper-crops/park16-a8-4-041390ce2505.webp", "width": 882, "height": 316, "page": 2, "text": "8. 选一选。（圈出正确答案前的字母）\n（4）老师：还缺 14 把［椅子图］。\n小朋友：我们小组有 9 名男生和 6 名女生，一人搬一把，够吗？＿＿＿＿\nA. 够了　　B. 不够", "scope": "选一选：圈出正确答案前的字母。"},
           "date": "2026-12-18",
           "category": "reading",
           "title": "椅子够不够？",
@@ -382,6 +392,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park16-a10",
+          "paper": {"src": "paper-crops/park16-a10-6bb05d7ac8ff.webp", "width": 1161, "height": 154, "page": 3, "text": "10. 湖里有一些［天鹅图］，第一次游走 15 只，第二次又游走 3 只。一共游走多少只？\n算式：＿＿＿＿＿＿"},
           "date": "2026-12-18",
           "category": "reading",
           "title": "一共游走多少只天鹅？",
@@ -392,6 +403,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park16-a4",
+          "paper": {"src": "paper-crops/park16-a4-66d514e8ad5b.webp", "width": 1022, "height": 313, "page": 1, "text": "4. 填一填。\n左图：4＋7＝，三条分支分别是 5＋6、□＋□、□＋□。\n右图：5＋9＝，三条分支分别是 4＋10、□＋□、□＋□。"},
           "date": "2026-12-18",
           "category": "calc",
           "title": "把 11 和 14 分一分",
@@ -402,6 +414,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park13-a9-2",
+          "paper": {"src": "paper-crops/park13-a9-2-f9f5f546eb3b.webp", "width": 988, "height": 426, "page": 3, "text": "9. 根据下图回答问题。\n［数轴从 0 到 20，每格是 1。A 在 5 右边第 1 格，B 在 20 左边第 1 格，C 在 10 右边第 2 格，D 在 15 右边第 2 格。］\n（1）图中的 A、B、C、D 分别表示几？A＝＿＿　B＝＿＿　C＝＿＿　D＝＿＿\n（2）把这四个数按从大到小的顺序排在下面的横线上。\n＿＿＿＿＿＿＿＿＿＿", "scope": "重练第（2）小题；数轴和第（1）小题是读图所需的上下文。"},
           "date": "2026-12-18",
           "category": "numbers",
           "title": "把四个数从大到小排好",
@@ -412,6 +425,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park13-a8",
+          "paper": {"src": "paper-crops/park13-a8-4c0dcd9f742c.webp", "width": 1119, "height": 287, "page": 3, "text": "8. 分别算出每组两个数的和与差。\n［14｜3］　［17｜2］　［1｜18］\n每组下方各有两行：和：＿＿＿＿　差：＿＿＿＿。", "scope": "这次重点重练下面三组的「差」。"},
           "date": "2026-12-18",
           "category": "calc",
           "title": "求三组数的和与差",
@@ -422,6 +436,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park13-a3-5",
+          "paper": {"src": "paper-crops/park13-a3-5-12d001063368.webp", "width": 897, "height": 69, "page": 1, "text": "（5）最小的两位数是＿＿，它比最大的一位数大＿＿。"},
           "date": "2026-12-18",
           "category": "numbers",
           "title": "最小的两位数",
@@ -432,6 +447,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park13-a3-4",
+          "paper": {"src": "paper-crops/park13-a3-4-4a1bb7b867ff.webp", "width": 1098, "height": 204, "page": 1, "text": "（4）17 是由＿＿个十和＿＿个一组成的。它的前一个数和后一个数分别是＿＿和＿＿。"},
           "date": "2026-12-18",
           "category": "numbers",
           "title": "17 的组成与邻居",
@@ -442,6 +458,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park13-a3-3",
+          "paper": {"src": "paper-crops/park13-a3-3-f3c2995e9cef.webp", "width": 967, "height": 199, "page": 1, "text": "（3）在 0～20 中，十位上是“1”的数有：＿＿＿＿＿＿＿＿，数一数，一共有＿＿个。"},
           "date": "2026-12-18",
           "category": "numbers",
           "title": "十位上是 1 的数",
@@ -452,6 +469,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park13-a3-2",
+          "paper": {"src": "paper-crops/park13-a3-2-59bb36306dfd.webp", "width": 740, "height": 58, "page": 1, "text": "（2）十位上的“1”比个位上的“1”大＿＿。"},
           "date": "2026-12-18",
           "category": "numbers",
           "title": "同样是 1，表示的数一样吗？",
@@ -462,6 +480,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park13-a2",
+          "paper": {"src": "paper-crops/park13-a2-e07a1a949cfe.webp", "width": 717, "height": 443, "page": 1, "text": "2. 从 6 开始，按 6、7、8……的顺序连到 20。\n原图为编号 6 至 20 的散点连线图，含纸面原有轮廓线。"},
           "date": "2026-12-18",
           "category": "numbers",
           "title": "从 6 按顺序连到 20",
@@ -472,6 +491,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park16-b4-1",
+          "paper": {"src": "paper-crops/park16-b4-1-149f3fa717d5.webp", "width": 1117, "height": 60, "page": 4, "text": "4. （1）如果□＋☆＝6，□＋□＋☆＝10，那么☆＝＿＿，□＝＿＿。"},
           "date": "2026-12-18",
           "category": "logic",
           "title": "□ 和 ☆ 各是多少？",
@@ -482,6 +502,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park16-b4-2",
+          "paper": {"src": "paper-crops/park16-b4-2-dab127186058.webp", "width": 1135, "height": 129, "page": 4, "text": "（2）如果△＋▲＋■＝7，△＋▲＋■＋■＝9，▲＋■＝3，那么△＝＿＿，▲＝＿＿，■＝＿＿。"},
           "date": "2026-12-18",
           "category": "logic",
           "title": "三个图形各代表几？",
@@ -492,6 +513,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park14-a1-1-2",
+          "paper": {"src": "paper-crops/park14-a1-1-2-cf578e85044a.webp", "width": 320, "height": 69, "page": 1, "text": "（　）＋6＋2＝18", "scope": "第一大题「算一算，填一填」· 第一行第 2 小题。"},
           "date": "2026-12-08",
           "category": "calc",
           "title": "□＋6＋2＝18",
@@ -502,6 +524,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park14-a1-1-3",
+          "paper": {"src": "paper-crops/park14-a1-1-3-090739a16328.webp", "width": 314, "height": 69, "page": 1, "text": "14＝（　）－3－3", "scope": "第一大题「算一算，填一填」· 第一行第 3 小题。"},
           "date": "2026-12-08",
           "category": "calc",
           "title": "14＝□－3－3",
@@ -512,6 +535,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park14-a1-2-2",
+          "paper": {"src": "paper-crops/park14-a1-2-2-e1790dc2be58.webp", "width": 326, "height": 71, "page": 1, "text": "20－（　）－3＝7", "scope": "第一大题「算一算，填一填」· 第二行第 2 小题。"},
           "date": "2026-12-08",
           "category": "calc",
           "title": "20－□－3＝7",
@@ -522,6 +546,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park14-a1-3-3",
+          "paper": {"src": "paper-crops/park14-a1-3-3-3368e42d1e59.webp", "width": 316, "height": 72, "page": 1, "text": "16＝（　）－5＋3", "scope": "第一大题「算一算，填一填」· 第三行第 3 小题。"},
           "date": "2026-12-08",
           "category": "calc",
           "title": "16＝□－5＋3",
@@ -532,6 +557,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park14-a2-7",
+          "paper": {"src": "paper-crops/park14-a2-7-3fd0d637e631.webp", "width": 861, "height": 54, "page": 1, "text": "（7）一个加数是 10，另一个加数比它小 2，和是（　）。"},
           "date": "2026-12-08",
           "category": "reading",
           "title": "别把另一个加数当成答案",
@@ -542,6 +568,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park14-a2-10",
+          "paper": {"src": "paper-crops/park14-a2-10-8ccc75dc3dcb.webp", "width": 915, "height": 53, "page": 1, "text": "（10）个位上是 2，十位上是最小的单数，这个数是多少？"},
           "date": "2026-12-08",
           "category": "numbers",
           "title": "个位上是 2 的两位数",
@@ -552,6 +579,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park14-a2-11",
+          "paper": {"src": "paper-crops/park14-a2-11-2579c08c92fb.webp", "width": 806, "height": 54, "page": 1, "text": "（11）比 15 多 4 的数是（　）；17 比（　）多 11。", "scope": "这次只重练第二空。"},
           "date": "2026-12-08",
           "category": "calc",
           "title": "17 比 □ 多 11",
@@ -562,6 +590,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park14-a4-4",
+          "paper": {"src": "paper-crops/park14-a4-4-69d4aa223dcf.webp", "width": 908, "height": 174, "page": 3, "text": "（4）15 个小朋友排队，小华的左边有 3 人，小华的右边有几人？\n＿＿＿＿＿＿＿＿＿＿"},
           "date": "2026-12-08",
           "category": "position",
           "title": "小华右边有几人？",
@@ -572,6 +601,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park14-b2",
+          "paper": {"src": "paper-crops/park14-b2-af1b934cc1a9.webp", "width": 1030, "height": 369, "page": 3, "text": "2. 小飞和小娟一共要折 18 只千纸鹤，还剩几只没折？（圈出单位名称）\n图中对话：已经折了 8 只。有 6 只是粉色的。\n＿＿＿＿＿＿＿＿"},
           "date": "2026-12-08",
           "category": "reading",
           "title": "还有几只千纸鹤没折？",
@@ -582,6 +612,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park14-b3-2",
+          "paper": {"src": "paper-crops/park14-b3-2-ad94be611216.webp", "width": 953, "height": 595, "page": 3, "text": "3. 拔萝卜。（圈出单位名称）\n小白兔：我拔了 18 个萝卜，送给你 5 个。小灰兔：谢谢你。\n（1）小白兔还剩几个萝卜？＿＿＿＿＿＿\n（2）送给小灰兔后，小白兔比小灰兔多几个萝卜？＿＿＿＿＿＿", "scope": "重练第（2）小题；前面的小题保留作上下文。"},
           "date": "2026-12-08",
           "category": "reading",
           "title": "送完萝卜后多几个？",
@@ -592,6 +623,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park15-b3",
+          "paper": {"src": "paper-crops/park15-b3-01e85591dbc9.webp", "width": 772, "height": 386, "page": 4, "text": "3. 小华和小兰之间有（　）人。\n图中：小华说“我排第 5。”小兰说“我排第 18。”"},
           "date": "2026-12-08",
           "category": "position",
           "title": "小华和小兰之间有几人？",

@@ -70,6 +70,101 @@ def choose_topics(page, *ids):
     return group
 
 
+def check_review(browser, url):
+    with browser.new_context(viewport={'width': 1366, 'height': 1024}, is_mobile=True, has_touch=True) as context:
+        page = context.new_page()
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.goto(url + '#backup')
+        materials = page.locator('.version-materials')
+        materials.locator('summary').click()
+        expect(materials.get_by_role('link')).to_have_count(32)
+        chair_link = materials.get_by_role('link', name='椅子够不够？')
+        src = chair_link.get_attribute('href')
+        assert src.startswith('paper-crops/park16-a8-4-')
+        assert page.request.get(url + src).headers.get('content-type') == 'image/webp'
+        page.goto(url + '#practice')
+        panel = page.locator('.practice-shell')
+        paper = panel.locator('.paper-image')
+        expect(paper).to_have_attribute('src', src)
+        assert paper.evaluate('async image => { await image.decode(); return image.naturalWidth; }') == 882
+        page.get_by_role('button', name='放大原题').click()
+        expect(page.get_by_role('dialog').locator('.paper-image')).to_have_attribute('src', src)
+        page.get_by_role('button', name='关闭').click()
+
+        # A missing crop should not prevent anyone from practising the question.
+        page.route('**/paper-crops/*.webp', lambda route: route.abort())
+        page.reload()
+        expect(paper).to_be_hidden()
+        answer = page.locator('#practice-answer')
+        master = page.get_by_role('button', name='标记已掌握')
+        submit = page.get_by_role('button', name='提交答案')
+
+        for width, height in [(1366, 1024), (1024, 1366), (320, 760)]:
+            page.set_viewport_size({'width': width, 'height': height})
+            expect(panel.locator('[data-figure="chair-dialogue"]')).to_be_visible()
+            assert page.evaluate('document.documentElement.scrollWidth === document.documentElement.clientWidth')
+            assert abs(panel.bounding_box()['width'] - page.locator('.main').bounding_box()['width']) < 1
+        expect(answer).to_have_count(0)
+        expect(master).to_have_count(0)
+        page.get_by_role('radio', name='B. 不够').check()
+        submit.click()
+        expect(panel.locator('[data-result="incorrect"]')).to_be_visible()
+        expect(answer).to_have_count(0)
+        page.get_by_role('radio', name='A. 够了').check()
+        submit.click()
+        expect(answer).to_contain_text('参考答案')
+        expect(answer).to_contain_text('9＋6＝15')
+        expect(page.locator('#practice-result')).to_be_focused()
+        expect(answer).to_be_in_viewport()
+        expect(master).to_be_in_viewport()
+        expect(page.locator('#toast')).to_contain_text('积分 +2')
+        assert page.evaluate("""() => !JSON.parse(localStorage.getItem('little-math-notebook.school.v2.learning'))
+                                    ?.states?.['park16-a8-4']""")
+        master.click()
+        expect(panel.locator('[data-figure="swan-pond"]')).to_be_visible()
+        expect(answer).to_have_count(0)
+        assert page.evaluate("""() => JSON.parse(localStorage.getItem('little-math-notebook.school.v2.learning'))
+                                    .states['park16-a8-4'].status === 'mastered'""")
+
+        def redo(record_id):
+            page.goto(url)
+            title = page.evaluate('(id) => window.NOTEBOOK_DATA.versions[0].records.find(record => record.id === id).title', record_id)
+            page.get_by_role('searchbox', name='搜索错题').fill(title)
+            row = page.locator(f'[data-record="{record_id}"]')
+            row.locator(':scope > summary').click()
+            row.get_by_role('button', name='重做这题').click()
+
+        redo('park16-a8-4')
+        page.get_by_role('radio', name='A. 够了').check()
+        submit.click()
+        expect(answer).to_contain_text('答对啦！')
+        expect(page.locator('#toast')).to_contain_text('已经拿过积分')
+
+        redo('park8-b3')
+        expect(panel.locator('[data-object="strawberry"]')).to_have_count(5)
+        page.get_by_role('checkbox', name='2 个', exact=True).check()
+        submit.click()
+        expect(panel.locator('[data-result="incorrect"]')).to_be_visible()
+        expect(answer).to_have_count(0)
+        page.get_by_role('checkbox', name='8 个', exact=True).check()
+        submit.click()
+        expect(answer).to_contain_text('答对啦！')
+
+        redo('park13-a9-2')
+        expect(panel.locator('[data-figure="letter-number-line"]').locator('text')).to_have_text(['0', '5', 'A', '10', 'C', '15', 'D', 'B', '20'])
+        expect(panel.locator('.practice-question')).not_to_contain_text('19')
+        expect(answer).to_have_count(0)
+
+        redo('park6-b2-2')
+        expect(panel.locator('[data-figure="subtraction-choices"]')).to_be_visible()
+        expect(submit).to_have_count(0)
+        page.get_by_role('button', name='查看答案').click()
+        expect(answer).to_be_visible()
+        expect(master).to_be_visible()
+        assert not errors, errors
+
+
 def check(browser, url):
     with browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True) as context:
         page = context.new_page()
@@ -444,9 +539,9 @@ def check_cat(browser, url):
         page.locator('.pet-practice-links').get_by_role('link', name='错题重练').click()
         equation.fill('１５ ＋ ３ ＝ １８（只）')
         equation.press('Enter')
-        expect(feedback).to_have_attribute('data-result', 'correct')
+        expect(page.locator('#practice-answer [data-result="correct"]')).to_have_text('答对啦！')
         expect(page.locator('#toast')).to_contain_text('积分 +2')
-        submit.click()
+        expect(submit).to_have_count(0)
         cat.click()
         expect(score).to_have_text('2 分')
 
@@ -582,7 +677,8 @@ def check_cat_art(browser, url):
 
         def use_local_edition(route):
             response = route.fetch()
-            route.fulfill(response=response, body=response.text().replace('"edition": "school"', '"edition": "local"', 1))
+            route.fulfill(response=response, body=response.text() + "\nwindow.NOTEBOOK_DATA.edition = 'local';\n"
+                          "for (const version of window.NOTEBOOK_DATA.versions) for (const record of version.records) delete record.paper;\n")
 
         page.unroute('**/cat-lv3-awake.webp')
         page.route('**/records.js', use_local_edition)
@@ -599,6 +695,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     with serve() as url, sync_playwright() as playwright:
         with playwright.chromium.launch(channel='chrome') as browser:
+            check_review(browser, url)
             check(browser, url)
             check_extension_scope(browser, url)
             check_extension_papers(browser, url)
@@ -607,9 +704,10 @@ if __name__ == '__main__':
             check_cat(browser, url)
             check_cat_navigation(browser, url)
             check_cat_art(browser, url)
-        print(f'Chrome：举一反三选范围、每轮 10 题及 {len(CASES)} 道题的判题通过；小猫规则和布局通过。')
+        print(f'Chrome：错题重练图示、答对展开答案、iPad 布局通过；举一反三 {len(CASES)} 个题型及小猫流程通过。')
         if args.webkit:
             with playwright.webkit.launch() as browser:
+                check_review(browser, url)
                 check(browser, url)
                 check_extension_scope(browser, url)
                 check_extension_papers(browser, url)
@@ -618,4 +716,4 @@ if __name__ == '__main__':
                 check_cat(browser, url)
                 check_cat_navigation(browser, url)
                 check_cat_art(browser, url)
-            print(f'WebKit：举一反三选范围、每轮 10 题及 {len(CASES)} 道题的判题通过；小猫规则和布局通过。')
+            print(f'WebKit：错题重练图示、答对展开答案、iPad 布局通过；举一反三 {len(CASES)} 个题型及小猫流程通过。')

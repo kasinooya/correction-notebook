@@ -8,7 +8,9 @@
 python3 -m http.server 8765 --bind 127.0.0.1 --directory site
 ```
 
-在浏览器打开 `http://127.0.0.1:8765/`。站点使用真实错题文本快照（`site/records.js`，含全部 59 道，单一版本）。学习状态（待复习 / 已掌握 / 待核对）保存在当前浏览器和站点地址，不会自动上传或跨设备同步；学习状态可在「数据备份」页导出或导入。
+在浏览器打开 `http://127.0.0.1:8765/`。站点使用错题快照（`site/records.js`，共 59 道，单一版本），每道题可随所属版本保存考点及原卷题图链接。「数据备份 → 错题数据版本」可展开该版本的素材列表。学习状态（待复习 / 已掌握 / 待核对）保存在当前浏览器和站点地址，不会自动上传或跨设备同步；可在「数据备份」页导出或导入。
+
+「错题重练」用原题的数字和条件。有素材链接时优先加载原卷题图；没有链接或图片加载失败时，用重绘图示或文字题干。提交答对后自动显示参考答案，可手动标记掌握或继续巩固；答错可以重试，画图、连线等仍由孩子自主核对。
 
 「举一反三」先选标签，再生成 10 道练习。知识点可多选，包括「20 以内两步运算」专项。按错题出题时，还可同时筛选错题状态和原始试卷；「选下周考试范围」一次选中《数学乐园》8–16 和单元练习单（一）、（二）。自编练习卷不在试卷筛选里；未收录错题的试卷不会产生题目。各组标签支持全选、反选，也可从结果里手动勾题。练习用的是同类变式，不是原题；答错可修改重试，作答只在本轮暂存，不改动原错题的掌握状态。可用 `node tools/check-extension-bank.mjs` 验证全量错题变式；装有 Python Playwright 和 Chrome 时，可运行 `python3 tools/check-extension.py` 验证出题、判题与小猫完整流程，可加 `--webkit` 测试已安装的 Playwright WebKit。
 
@@ -21,15 +23,21 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory site
 - 名字、积分和成长保存在当前浏览器与站点地址，不包含在「学习数据 JSON」中。可用 `node tools/check-cat.mjs` 验证成长规则。
 - 经验达到 30 / 75 时会切换成长形象。立绘、背景和题字以独立 WebP 存放在 `site/`，见 `site/cat-artwork.js`。
 
+## 题图素材与发布
+
+- 同站发布 `site/paper-crops/` 中按题号引用的已审查 WebP 裁图，无需设备导入或单独配置对象存储。题图链接包含内容哈希；图有变更时使用新链接，不覆盖旧版本仍在引用的链接。
+- 新增素材时，先在本机用 `prepare.py --backup` 生成私有备份，再逐张核对裁图范围。用 `python3 tools/export-paper-crops.py 私有备份.json 版本ID 审查目录 错题ID ...` 只导出选定裁图；将审查目录内通过核对的 WebP 和对应 `paper` 字段加入相应错题版本。**只允许公开有转载权限的题目区域**，不包含整页、原卷 PDF、学生信息、手写答题、学习数据、原始备份或 `.preview/`。
+- `node tools/check-demo.mjs` 会验证每张裁图与版本记录一一对应、链接哈希正确，以及没有多余文件进入发布目录。
+
 ## GitHub Pages 发布
 
 - 推送到 GitHub 仓库的 `main` 分支后，由 `.github/workflows/pages.yml` 校验并发布 `site/` 目录到 GitHub Pages；不需要安装依赖或编译。
 - 公网地址：<https://kasinooya.github.io/correction-notebook/>。
 - 工作流会运行 `node tools/check-demo.mjs`、`node tools/check-cat.mjs`、`node tools/check-extension-bank.mjs` 和站点 JavaScript 语法检查。
-- 站点内容和发布边界与 Aone Pages 相同，**严禁**包含原题图、试卷扫描件、学生信息、学习状态备份或本机预览文件。
+- 发布内容遵循上面的题图素材边界。
 
 ## Aone Pages 发布
 
 - 使用 Aone CI 官方模板「部署Aone Pages」（`10014197`），静态目录固定为 `site/`，发布前运行 `node tools/check-demo.mjs`，不需要安装依赖或编译。
-- 错题数据只发布文字，站点可携带配套的小猫美术资源。**严禁**把原题图、试卷扫描件、学生信息、导出的学习状态备份或本机预览文件提交到仓库或放入站点产物。
+- 发布内容遵循上面的题图素材边界。
 - 维护时先执行 `node tools/check-demo.mjs` 和 `node --check site/app.js`，再提交并推送。只有正式分支 `master` 的推送会触发此发布流水线。

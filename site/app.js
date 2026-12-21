@@ -222,17 +222,21 @@
   const reviewAnswers = window.NOTEBOOK_REVIEW_ANSWERS;
   const reviewChecks = item => item && owns(reviewAnswers, item.id) ? reviewAnswers[item.id] : null;
 
-  function validatePaper(paper, fail) {
-    if (!paper || typeof paper !== 'object' || typeof paper.src !== 'string' || !paper.src.startsWith(paperPrefix)
-        || paper.src.length > 150000 || ![paper.width, paper.height].every(size => Number.isInteger(size) && size > 0 && size <= 2500)
+  function validatePaper(paper, id, fail) {
+    if (!paper || typeof paper !== 'object' || typeof paper.src !== 'string'
+        || ![paper.width, paper.height].every(size => Number.isInteger(size) && size > 0 && size <= 2500)
         || !Number.isInteger(paper.page) || paper.page < 1 || paper.page > 999
         || typeof paper.text !== 'string' || !paper.text.trim() || paper.text.length > 1200
-        || typeof (paper.scope ?? '') !== 'string' || (paper.scope ?? '').length > 280) fail();
-    const contents = paper.src.slice(paperPrefix.length);
-    if (contents.length < 20 || contents.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(contents)) fail();
-    const header = atob(contents.slice(0, 16));
-    if (header.slice(0, 4) !== 'RIFF' || header.slice(8, 12) !== 'WEBP') fail();
-    return { src: paper.src, width: paper.width, height: paper.height, page: paper.page, text: paper.text.trim(), scope: (paper.scope ?? '').trim() };
+        || typeof (paper.scope ?? '') !== 'string' || (paper.scope ?? '').length > 280) return fail();
+    const { src } = paper;
+    if (local) {
+      if (!src.startsWith(paperPrefix) || src.length > 150000) return fail();
+      const contents = src.slice(paperPrefix.length);
+      if (contents.length < 20 || contents.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(contents)) return fail();
+      const header = atob(contents.slice(0, 16));
+      if (header.slice(0, 4) !== 'RIFF' || header.slice(8, 12) !== 'WEBP') return fail();
+    } else if (!src.startsWith(`paper-crops/${id}-`) || !/^[a-f0-9]{12}\.webp$/.test(src.slice(`paper-crops/${id}-`.length))) return fail();
+    return { src, width: paper.width, height: paper.height, page: paper.page, text: paper.text.trim(), scope: (paper.scope ?? '').trim() };
   }
 
   function validate(input) {
@@ -253,8 +257,8 @@
         record[name] = raw.trim();
       }
       if (item.paper != null) {
-        record.paper = validatePaper(item.paper, () => { throw new Error(`第 ${index + 1} 道题的原题图格式不正确。`); });
-        paperSize += record.paper.src.length;
+        record.paper = validatePaper(item.paper, item.id, () => { throw new Error(`第 ${index + 1} 道题的原题图格式不正确。`); });
+        if (local) paperSize += record.paper.src.length;
         if (paperSize > paperBudget) throw new Error('原题图总大小超出本地保存上限。');
       }
       return record;
@@ -399,14 +403,17 @@
   const paperImage = (item, lazy = false) => `<img class="paper-image" src="${item.paper.src}" width="${item.paper.width}" height="${item.paper.height}" alt="${esc(item.title)}：原卷题区"${lazy ? ' loading="lazy"' : ''}>`;
 
   function questionView(item, practice = false) {
-    if (!item.paper) return `<p class="${practice ? 'practice-question ' : ''}long-text">${esc(item.question)}</p>`;
+    const illustrated = practice ? window.NotebookReviewFigures.get(item.id) : null;
+    const fallback = `<p class="${practice ? 'practice-question ' : ''}long-text">${esc(illustrated?.prompt ?? item.question)}</p>`
+      + (illustrated ? `<figure class="figure-box review-figure">${illustrated.figure}</figure>` : '');
+    if (!item.paper) return fallback;
     return `<figure class="paper-card" aria-label="原卷题目">
         <figcaption class="paper-caption"><div><strong>原卷题目</strong><span>${item.source ? `${esc(item.source)} · ` : ''}第 ${item.paper.page} 页</span></div>
           <button class="button" data-action="view-paper" data-key="${item.id}">${icon('zoom')}放大原题</button></figcaption>
         <div class="paper-sheet">${paperImage(item, !practice)}</div>
         ${item.paper.scope ? `<p class="paper-scope">${esc(item.paper.scope)}</p>` : ''}
         <details class="paper-text"><summary>查看文字题干</summary><p class="long-text">${esc(item.paper.text)}</p></details>
-      </figure>`;
+      </figure><div class="paper-fallback" hidden>${fallback}</div>`;
   }
 
   function stats() {
@@ -508,17 +515,22 @@
   function versionRow(version) {
     const selected = pendingVersion === version.id;
     const active = activeVersion === version.id;
-    return `<label class="version-item${selected ? ' selected' : ''}${active ? ' active' : ''}">
+    const papers = version.records.filter(item => item.paper);
+    const materials = papers.length ? local ? `<p class="version-local-materials">原卷题图 · ${papers.length} 张（本地内嵌）</p>` : `<details class="version-materials">
+      <summary>原卷题图 · ${papers.length} 张</summary>
+      <ul>${papers.map(item => `<li><span class="version-material-topic">${esc(byTopic[item.category].label)}</span>
+        <a href="${esc(item.paper.src)}" target="_blank" rel="noopener">${esc(item.title)} ${icon('arrow')}</a></li>`).join('')}</ul></details>` : '';
+    return `<div><label class="version-item${selected ? ' selected' : ''}${active ? ' active' : ''}">
       <input type="radio" name="notebook-version" data-action="select-version" data-key="${version.id}"${selected ? ' checked' : ''}>
       <span class="version-copy"><strong>${esc(version.label)}</strong><small>${esc(version.description) || `${shortDate(version.date)} · ${version.records.length} 道`}</small></span>
       <span class="version-count">${version.records.length} 道${active ? ' · 当前生效' : ''}</span>
-    </label>`;
+    </label>${materials}</div>`;
   }
 
   function backup() {
     const active = versionById.get(activeVersion);
     return pageHeading('数据备份', '错题数据按版本管理；学习状态单独保存，切换版本不会改动已学会的记录。', 'box') + `<div class="panel">
-      <h2>错题数据版本</h2><p>每个版本都是该日期之前的完整错题快照。勾选要启用的版本，点击「生效」后，它就成为当前错题抽屉的版本。</p>
+      <h2>错题数据版本</h2><p>每个版本包含错题内容、知识考点和已收录的题图素材。勾选版本后点击「生效」，重练会使用对应版本的题目和素材。</p>
       <div class="version-list">${versions.map(versionRow).join('')}</div>
       <div class="button-row"><button class="button primary" data-action="apply-version"${pendingVersion === activeVersion ? ' disabled' : ''}>${icon('check')}生效</button></div>
       <p class="backup-note">当前生效：${active ? `${esc(active.label)} · ${active.records.length} 道` : '无'}。错题版本本身不会被浏览器修改。</p>
@@ -553,18 +565,23 @@
     }
     const checks = mode === 'sample' ? null : reviewChecks(item);
     const work = checks && !practice.revealed ? answerForm(checks, practice, 'review-response', 'review-work') : '';
-    const notes = !checks || checks.some(check => check.explain) ? `<label class="review-notes">我的想法（选填）
+    const notes = (!practice.revealed || practice.response.trim()) && (!checks || checks.some(check => check.explain)) ? `<label class="review-notes">我的想法（选填）
       <textarea id="attempt" maxlength="500" rows="2" placeholder="也可以在练习纸上算一算">${esc(practice.response)}</textarea></label>` : '';
+    const skip = `<button class="text-link" data-action="skip">${icon('arrow')}跳过这题</button>`;
+    const mark = mode === 'sample' ? `<button class="button primary" data-action="next-sample">${icon('check')}完成这题</button>`
+      : `<button class="button primary" data-action="mark" data-key="mastered">${icon('check')}标记已掌握</button><button class="button" data-action="mark" data-key="pending">${icon('clock')}继续巩固</button>`;
+    const correct = practice.result === 'correct' ? `<p class="extension-feedback practice-correct" role="status" data-result="correct">${extensionFeedback.correct}</p>` : '';
+    const result = practice.revealed ? `<section id="practice-result" aria-labelledby="practice-answer-title" tabindex="-1">
+      <div class="answer-block long-text" id="practice-answer">${correct}<strong id="practice-answer-title">参考答案</strong><p>${esc(item.answer)}</p>${item.hint ? `<p>怎么想：${esc(item.hint)}</p>` : ''}</div>
+      <div class="button-row">${mark}${skip}</div></section>`
+      : `<div class="button-row"><button class="button${checks ? '' : ' primary'}" data-action="reveal">${icon('eye')}查看答案</button>${skip}</div>`;
+    const help = !checks ? '这道题需要自主核对，不计积分。' : !practice.revealed ? '先提交再看答案；看过后，本轮这道题不计积分。'
+      : practice.result === 'correct' ? '如果已经能独立做出，可以标记为已掌握。' : '已查看答案，本轮这道题不计积分。';
     return heading + `<div class="panel practice-shell">
       <div class="practice-head">${tag(mode === 'sample' ? item.id : item.category)}<span>${mode === 'sample' ? '同类练习' : '错题'} · 第 ${practice.index + 1} / ${practice.ids.length} 道</span></div>
       ${questionView(item, true)}
-      ${work}${notes}
-      ${practice.revealed ? `<div class="answer-block long-text" id="practice-answer" tabindex="-1"><strong>参考答案</strong><p>${esc(item.answer)}</p>${item.hint ? `<p>怎么想：${esc(item.hint)}</p>` : ''}</div>` : ''}
-      <div class="button-row">${!practice.revealed ? `<button class="button${checks ? '' : ' primary'}" data-action="reveal">${icon('eye')}查看答案</button>`
-        : mode === 'sample' ? `<button class="button primary" data-action="next-sample">${icon('check')}完成这题</button>`
-          : `<button class="button primary" data-action="mark" data-key="mastered">${icon('check')}标记已掌握</button><button class="button" data-action="mark" data-key="pending">${icon('clock')}继续巩固</button>`}
-        <button class="text-link" data-action="skip">${icon('arrow')}跳过这题</button>
-      </div><p class="review-tools">${checks ? '先提交再看答案；看过后，本轮这道题不计积分。' : '这道题需要自主核对，不计积分。'} <a class="text-link" href="#cat">去看小猫 ${icon('paw')}</a></p></div>${cta}`;
+      ${work}${notes}${result}
+      <p class="review-tools">${help} <a class="text-link" href="#cat">去看小猫 ${icon('paw')}</a></p></div>${cta}`;
   }
 
   function extensionCta() {
@@ -776,6 +793,11 @@
     const placeholders = worksheet?.lines.flatMap(line => line.split(blankPattern).filter(token => token === '□' || token === '○')) ?? [];
     const field = (check, part, shape, lineIndex) => {
       const id = `${prefix}-${part}`;
+      if (check.options) {
+        const values = (attempt.responses[part] || '').split('、');
+        return `<fieldset class="review-choices"><legend>${esc(check.label)}</legend><div class="review-choice-list">${check.options.map(([value, label]) =>
+          `<label><input type="${check.numbers ? 'checkbox' : 'radio'}" class="review-choice" name="${id}" value="${esc(value)}"${values.includes(value) ? ' checked' : ''}>${esc(label)}</label>`).join('')}</div></fieldset>`;
+      }
       const numeric = typeof check.value === 'number' && !check.unit;
       const placeholder = numeric ? '填数字' : check.numbers ? '填数字，用标点隔开' : check.equationOnly ? '填算式' : check.unit ? '填数字或算式' : '在这里填答案';
       const inline = shape ? ` worksheet-input${shape === '○' ? ' is-circle' : ''}` : '';
@@ -816,17 +838,19 @@
   }
 
   function updateAnswer(form, { attempt, checks, rewardId }, submitted) {
-    const inputs = [...form.querySelectorAll('.extension-response')];
-    attempt.responses = inputs.map(input => input.value);
-    const empty = submitted && inputs.find(input => !input.value.trim());
+    const fields = [...form.querySelectorAll('.extension-response, .review-choices')];
+    attempt.responses = fields.map(field => field.matches('input') ? field.value
+      : [...field.querySelectorAll(':checked')].map(input => input.value).join('、'));
+    const empty = submitted ? attempt.responses.findIndex(response => !response.trim()) : -1;
     if (!submitted) attempt.result = '';
-    else if (empty) attempt.result = 'empty';
+    else if (empty >= 0) attempt.result = 'empty';
     else attempt.result = checks.every((check, i) => isCorrectResponse(attempt.responses[i], check)) ? 'correct' : 'incorrect';
     const feedback = $('.extension-feedback', form);
     feedback.dataset.result = attempt.result;
     feedback.textContent = extensionFeedback[attempt.result];
-    if (empty) empty.focus();
+    if (empty >= 0) (fields[empty].querySelector('input') ?? fields[empty]).focus();
     if (attempt.result === 'correct') rewardCorrect(rewardId);
+    return attempt.result;
   }
 
   function answerContext(form) {
@@ -859,6 +883,14 @@
 
   function newPractice(ids, mode = 'review') {
     practice = { ids: ids ?? ordered().filter(item => item.status === 'pending').map(item => item.id), mode, index: 0, finished: 0, revealed: false, response: '', responses: [], result: '' };
+  }
+
+  function revealPractice() {
+    practice.revealed = true;
+    renderRoute('practice');
+    const result = $('#practice-result');
+    result.focus({ preventScroll: true });
+    result.scrollIntoView({ block: 'nearest' });
   }
 
   function nextQuestion(completed) {
@@ -1008,13 +1040,7 @@
     'pet-rename': (_, button) => modal('给小猫改名', `<form id="pet-name-form">
       <label class="form-field">小猫的名字<input name="name" type="text" required maxlength="12" value="${esc(cat.sync().name)}" autofocus></label>
       <div class="button-row"><button class="button primary" type="submit">${icon('check')}保存名字</button></div></form>`, button),
-    reveal: () => {
-      practice.revealed = true;
-      renderRoute('practice');
-      const answer = $('#practice-answer');
-      answer.focus({ preventScroll: true });
-      answer.scrollIntoView({ block: 'nearest' });
-    },
+    reveal: revealPractice,
     mark: status => { setStatus(practice.ids[practice.index], status); nextQuestion(true); },
     skip: () => nextQuestion(false),
     'next-sample': () => nextQuestion(true),
@@ -1048,7 +1074,7 @@
   document.addEventListener('input', event => {
     if (event.target.id === 'query') { filters.q = event.target.value; filters.limit = pageSize; renderList(); }
     if (event.target.id === 'attempt' && practice) practice.response = event.target.value;
-    if (event.target.matches('.extension-response')) {
+    if (event.target.matches('.extension-response, .review-choice')) {
       const form = event.target.form;
       const context = answerContext(form);
       if (context) updateAnswer(form, context, false);
@@ -1112,7 +1138,7 @@
     if (form.matches('.extension-work')) {
       event.preventDefault();
       const context = answerContext(form);
-      if (context) updateAnswer(form, context, true);
+      if (context && updateAnswer(form, context, true) === 'correct' && form.matches('.review-work')) revealPractice();
       return;
     }
     if (form.id === 'pet-name-form') {
@@ -1169,6 +1195,14 @@
   });
   main.addEventListener('error', event => {
     const image = event.target;
+    if (image.matches('img.paper-image')) {
+      const card = image.closest('.paper-card');
+      if (card?.nextElementSibling?.matches('.paper-fallback')) {
+        card.hidden = true;
+        card.nextElementSibling.hidden = false;
+      }
+      return;
+    }
     if (!image.matches('img[data-pet-art-fallback]')) return;
     image.hidden = true;
     image.nextElementSibling.removeAttribute('hidden');
