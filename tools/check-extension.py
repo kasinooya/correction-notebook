@@ -78,7 +78,10 @@ def check_review(browser, url):
         page.goto(url + '#backup')
         materials = page.locator('.version-materials')
         materials.locator('summary').click()
-        expect(materials.get_by_role('link')).to_have_count(36)
+        review_ids = page.evaluate('NOTEBOOK_DATA.versions[0].records.map(record => record.id)')
+        expect(materials.get_by_role('link')).to_have_count(len(review_ids))
+        for record_id in review_ids:
+            expect(materials.locator(f'a[href^="paper-crops/{record_id}-"]')).to_have_count(1)
         for record_id in ('park11-a6-3-3', 'park11-b2', 'park12-a6-3-3', 'unit2-b2'):
             crop_link = materials.locator(f'a[href^="paper-crops/{record_id}-"]')
             expect(crop_link).to_be_visible()
@@ -96,6 +99,19 @@ def check_review(browser, url):
         page.get_by_role('button', name='放大原题').click()
         expect(page.get_by_role('dialog').locator('.paper-image')).to_have_attribute('src', src)
         page.get_by_role('button', name='关闭').click()
+
+        def redo(record_id):
+            page.goto(url)
+            title = page.evaluate('(id) => window.NOTEBOOK_DATA.versions[0].records.find(record => record.id === id).title', record_id)
+            page.get_by_role('searchbox', name='搜索错题').fill(title)
+            row = page.locator(f'[data-record="{record_id}"]')
+            row.locator(':scope > summary').click()
+            row.get_by_role('button', name='重做这题').click()
+
+        for record_id in ('variant9-q6-2', 'mixed1-q8-2', 'comprehensive1-c2-4'):
+            redo(record_id)
+            expect(paper).to_have_attribute('src', re.compile(f'^paper-crops/{record_id}-'))
+            assert paper.evaluate('async image => { await image.decode(); return image.naturalWidth; }') > 0
 
         # A missing crop should not prevent anyone from practising the question.
         page.route('**/paper-crops/*.webp', lambda route: route.abort())
@@ -131,14 +147,6 @@ def check_review(browser, url):
         expect(answer).to_have_count(0)
         assert page.evaluate("""() => JSON.parse(localStorage.getItem('little-math-notebook.school.v2.learning'))
                                     .states['park16-a8-4'].status === 'mastered'""")
-
-        def redo(record_id):
-            page.goto(url)
-            title = page.evaluate('(id) => window.NOTEBOOK_DATA.versions[0].records.find(record => record.id === id).title', record_id)
-            page.get_by_role('searchbox', name='搜索错题').fill(title)
-            row = page.locator(f'[data-record="{record_id}"]')
-            row.locator(':scope > summary').click()
-            row.get_by_role('button', name='重做这题').click()
 
         redo('park16-a8-4')
         page.get_by_role('radio', name='A. 够了').check()

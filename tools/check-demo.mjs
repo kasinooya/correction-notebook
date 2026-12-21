@@ -39,7 +39,7 @@ for (const record of records) {
   assert(!Object.hasOwn(record, 'status') && !Object.hasOwn(record, 'note'), '学习状态应单独存放，不能混入错题数据');
   assert(typeof record.id === 'string' && /^[a-zA-Z0-9_-]+$/.test(record.id) && !ids.has(record.id), '错题 id 不合法或重复');
   ids.add(record.id);
-  if (!record.paper) continue;
+  assert(record.paper, `错题版本缺少原卷题图链接：${record.id}`);
   const { src, width, height, page, text } = record.paper;
   const match = new RegExp(`^paper-crops/${record.id}-([0-9a-f]{12})\\.webp$`).exec(src);
   assert(match, `题图须是当前错题对应的同站 WebP 链接：${record.id}`);
@@ -49,10 +49,6 @@ for (const record of records) {
   assert(bytes.length < 112_500 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP', `题图格式或体积错误：${src}`);
   assert(createHash('sha256').update(bytes).digest('hex').startsWith(match[1]), `题图内容改变时需要新链接：${src}`);
   cropFiles.add(src.slice('paper-crops/'.length));
-}
-assert(cropFiles.size >= 23, '已收录的原卷题图缺失');
-for (const id of ['park11-a6-3-3', 'park11-b2', 'park12-a6-3-3', 'unit2-b2']) {
-  assert(records.find(record => record.id === id)?.paper, `11 月 27 日的原卷题图缺失：${id}`);
 }
 const crops = readdirSync(new URL('paper-crops/', directory), { withFileTypes: true });
 assert(crops.every(file => file.isFile()) && crops.length === cropFiles.size && crops.every(file => cropFiles.has(file.name)),

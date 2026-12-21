@@ -45,6 +45,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park6-b3-1",
+          "paper": {"src": "paper-crops/park6-b3-1-ef3fe64b95b3.webp", "width": 662, "height": 63, "page": 3, "text": "4＞□，□里可以填（　）。", "scope": "填上所有的情况。"},
           "date": "2026-11-06",
           "category": "numbers",
           "source": "数学乐园（6）· B 级第 3 题第 1 行",
@@ -55,6 +56,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park6-b3-3-2",
+          "paper": {"src": "paper-crops/park6-b3-3-2-1964cc9cfd01.webp", "width": 1010, "height": 66, "page": 3, "text": "10＞□＞2，□里最大填（　），最小填（　）。", "scope": "这次重点重练第二空。"},
           "date": "2026-11-06",
           "category": "numbers",
           "source": "数学乐园（6）· B 级第 3 题第 3 行第二空",
@@ -65,6 +67,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park7-q7-1-2",
+          "paper": {"src": "paper-crops/park7-q7-1-2-7e67681dd7f0.webp", "width": 232, "height": 54, "page": 2, "text": "在括号里填上合适的数：（　）－5＝2。"},
           "date": "2026-11-06",
           "category": "calc",
           "source": "数学乐园（7）· 第 7 题第 1 行第 2 空",
@@ -75,6 +78,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park7-q7-2-1",
+          "paper": {"src": "paper-crops/park7-q7-2-1-aa832dab86fa.webp", "width": 246, "height": 55, "page": 2, "text": "在括号里填上合适的数：4＝（　）－4。"},
           "date": "2026-11-06",
           "category": "calc",
           "source": "数学乐园（7）· 第 7 题第 2 行第 1 空",
@@ -85,6 +89,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park8-q3-2-4",
+          "paper": {"src": "paper-crops/park8-q3-2-4-95c6ac216ebd.webp", "width": 240, "height": 54, "page": 2, "text": "9 ○ □ ○ 5。", "scope": "圆圈里填 ＞、＜ 或 ＝，方框里填数。"},
           "date": "2026-11-06",
           "category": "numbers",
           "source": "数学乐园（8）· 第 3 题第 2 行第 4 小题",
@@ -95,6 +100,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park8-q5-1",
+          "paper": {"src": "paper-crops/park8-q5-1-cb653e5b3fbf.webp", "width": 1123, "height": 52, "page": 2, "text": "（1）□＜6，□里可以填（　），最大填（　）。"},
           "date": "2026-11-06",
           "category": "numbers",
           "source": "数学乐园（8）· 第 5 题（1）",
@@ -127,6 +133,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park9-q1-1-4",
+          "paper": {"src": "paper-crops/park9-q1-1-4-6b4494e11732.webp", "width": 274, "height": 74, "page": 1, "text": "9－★ ○ 6－★。", "scope": "在圆圈里填 ＞、＜ 或 ＝。"},
           "date": "2026-11-06",
           "category": "numbers",
           "source": "数学乐园（9）· 第 1 题第 1 行第 4 小题",
@@ -137,6 +144,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park9-q1-2-4",
+          "paper": {"src": "paper-crops/park9-q1-2-4-681d327625ab.webp", "width": 276, "height": 76, "page": 1, "text": "在两个方框里填数，使 4＋□＜6－□ 成立。"},
           "date": "2026-11-06",
           "category": "calc",
           "source": "数学乐园（9）· 第 1 题第 2 行第 4 小题",
@@ -147,6 +155,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park9-q2-2",
+          "paper": {"src": "paper-crops/park9-q2-2-da7c675a215a.webp", "width": 245, "height": 68, "page": 1, "text": "5 ○ 3＝10－8。", "scope": "在圆圈里填 ＋ 或 －。"},
           "date": "2026-11-06",
           "category": "calc",
           "source": "数学乐园（9）· 第 2 题第 2 小题",
@@ -157,6 +166,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park9-q2-8",
+          "paper": {"src": "paper-crops/park9-q2-8-6de6d8c7d0ac.webp", "width": 264, "height": 68, "page": 1, "text": "0 ○ 8＝3 ○ 5。", "scope": "在两个圆圈里分别填 ＋ 或 －。"},
           "date": "2026-11-06",
           "category": "calc",
           "source": "数学乐园（9）· 第 2 题第 8 小题",
@@ -200,6 +210,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park9-q5-4",
+          "paper": {"src": "paper-crops/park9-q5-4-330ca1da5f45.webp", "width": 738, "height": 69, "page": 3, "text": "（4）5 比（　）小 2；8 和 10 相差（　）。"},
           "date": "2026-11-06",
           "category": "reading",
           "source": "数学乐园（9）· 第 5 题（4）",
@@ -210,6 +221,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park9-q5-5",
+          "paper": {"src": "paper-crops/park9-q5-5-b8ae2b670013.webp", "width": 990, "height": 65, "page": 3, "text": "（5）8－（　）＜4，括号里最大可以填（　），最小填（　）。"},
           "date": "2026-11-06",
           "category": "calc",
           "source": "数学乐园（9）· 第 5 题（5）",
@@ -231,6 +243,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "self2-a4-2",
+          "paper": {"src": "paper-crops/self2-a4-2-c62b6e23888a.webp", "width": 662, "height": 97, "page": 1, "text": "（2）一排 9 个图形：○ △ □ ★ ◇ ♥ ▲ ■ ○。正中间的图形是（　），★ 的右边有（　）个图形。", "scope": "这次重点重练第二空。"},
           "date": "2026-11-13",
           "category": "position",
           "source": "一上数学单元自习题（第二版）· A 级第 4 题（2）第二空",
@@ -241,6 +254,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "self2-b1",
+          "paper": {"src": "paper-crops/self2-b1-26a22016563d.webp", "width": 968, "height": 249, "page": 2, "text": "苹果有 6 个，梨和苹果相差 2 个，梨画几个？在合适答案下面打 √：3 个、4 个、8 个、9 个。"},
           "date": "2026-11-13",
           "category": "reading",
           "source": "一上数学单元自习题（第二版）· B 级第 1 题",
@@ -251,6 +265,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "variant68-q2-1",
+          "paper": {"src": "paper-crops/variant68-q2-1-3d7be9936946.webp", "width": 461, "height": 53, "page": 1, "text": "5＞□，□里可以填（　）。", "scope": "能填几个填几个，不漏掉。"},
           "date": "2026-11-13",
           "category": "numbers",
           "source": "数学乐园（6–8）举一反三练习卷 · 第 2 题（1）",
@@ -261,6 +276,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "variant68-q3-2",
+          "paper": {"src": "paper-crops/variant68-q3-2-c9fd492be7cf.webp", "width": 1020, "height": 101, "page": 1, "text": "苹果有 6 个，梨和苹果相差 2 个，梨画几个？在合适答案下面打 √：3 个、4 个、8 个、9 个。"},
           "date": "2026-11-13",
           "category": "reading",
           "source": "数学乐园（6–8）举一反三练习卷 · 第 3 题（2）",
@@ -271,6 +287,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "variant9-q1-3-4",
+          "paper": {"src": "paper-crops/variant9-q1-3-4-96ef63c1a048.webp", "width": 252, "height": 49, "page": 1, "text": "在方框里填数：6＋2＝□－1。"},
           "date": "2026-11-13",
           "category": "calc",
           "source": "数学乐园（9）举一反三练习卷 · 第 1 题第 3 行第 4 小题",
@@ -281,6 +298,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "variant9-q6-2",
+          "paper": {"src": "paper-crops/variant9-q6-2-6a6d3ae4008b.webp", "width": 1152, "height": 187, "page": 3, "text": "乐乐和爸爸、妈妈准备吃饭，选择图（　）的筷子正合适。三组筷子从左到右有 4 根、6 根、8 根。"},
           "date": "2026-11-13",
           "category": "reading",
           "source": "数学乐园（9）举一反三练习卷 · 第 6 题（2）",
@@ -291,6 +309,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "mixed1-q8-1",
+          "paper": {"src": "paper-crops/mixed1-q8-1-cbe293e7a565.webp", "width": 582, "height": 171, "page": 2, "text": "画一画：图中已有 5 个 ○。画 △，△ 比 ○ 多 2 个。"},
           "date": "2026-11-13",
           "category": "reading",
           "source": "数学 1–9 混合考题（第一版）· 第 8 题（1）",
@@ -301,6 +320,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "mixed1-q8-2",
+          "paper": {"src": "paper-crops/mixed1-q8-2-f437d5c989c8.webp", "width": 554, "height": 131, "page": 2, "text": "画一画：图中已有 6 个 ○。画 □，□ 比 ○ 少 3 个。"},
           "date": "2026-11-13",
           "category": "reading",
           "source": "数学 1–9 混合考题（第一版）· 第 8 题（2）",
@@ -311,6 +331,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "comprehensive1-c2-4",
+          "paper": {"src": "paper-crops/comprehensive1-c2-4-170e16a4e46f.webp", "width": 1600, "height": 690, "page": 3, "text": "一排 9 个图形：★ ◇ ☆ ▲ △ ◆ ◎ □ ○。正中间的图形是（　），☆ 的左边有（　）个图形。", "scope": "重练第（4）小题，重点是第二空。"},
           "date": "2026-11-13",
           "category": "position",
           "source": "一年级第一学期数学综合练习（一）· 概念第 2 题（4）第二空",
@@ -321,6 +342,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park10-b1-count",
+          "paper": {"src": "paper-crops/park10-b1-count-adfafbebf58d.webp", "width": 940, "height": 209, "page": 3, "text": "合唱队男生排成一列，小海前面有 3 人，后面有 5 人，这一列一共有（　）人。"},
           "date": "2026-11-13",
           "category": "position",
           "source": "数学乐园（10）· B 级第 1 题（人数）",
@@ -331,6 +353,7 @@ window.NOTEBOOK_DATA = {
         },
         {
           "id": "park10-b1-draw",
+          "paper": {"src": "paper-crops/park10-b1-draw-ef3e19704314.webp", "width": 961, "height": 279, "page": 3, "text": "合唱队男生排成一列，小海前面有 3 人，后面有 5 人。用圈画一画。", "scope": "这次重点用圈画一画。"},
           "date": "2026-11-13",
           "category": "position",
           "source": "数学乐园（10）· B 级第 1 题（画圈）",
