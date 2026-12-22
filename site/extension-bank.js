@@ -31,7 +31,7 @@
     calc: ['missing', 'sign', 'bound', 'same', 'sum-diff'],
     [TWO_STEP_TOPIC]: [TWO_STEP_TOPIC],
     reading: ['join', 'part', 'difference', 'addend', 'either', 'supply', 'pairs', 'hidden', 'share'],
-    numbers: ['range', 'compare', 'order', 'tens'],
+    numbers: ['range', 'compare', 'order', 'tens', 'list-by-tens'],
     position: ['figures', 'line-total', 'line-other', 'line-between'],
     logic: ['sequence', 'symbols', 'balance']
   };
@@ -48,7 +48,8 @@
     difference: 'park9-q5-4 mixed1-q8-1 mixed1-q8-2', addend: 'park14-a2-7',
     either: 'park8-b3 self2-b1 variant68-q3-2', supply: 'park16-a8-4', pairs: 'variant9-q6-2', hidden: 'park11-b2', share: 'park14-b3-2',
     range: 'park6-b3-1 park6-b3-3-2 park8-q5-1 variant68-q2-1', compare: 'park8-q3-2-4 park9-q1-1-4',
-    order: 'park13-a9-2 park13-a2', tens: 'park13-a3-5 park13-a3-4 park13-a3-3 park13-a3-2 park14-a2-10',
+    order: 'park13-a9-2 park13-a2', tens: 'park13-a3-5 park13-a3-4 park13-a3-2 park14-a2-10',
+    'list-by-tens': 'park13-a3-3',
     figures: 'park9-q5-3-4 self2-a4-2 comprehensive1-c2-4', 'line-total': 'park10-b1-count park10-b1-draw',
     'line-other': 'park14-a4-4', 'line-between': 'park15-b3',
     sequence: 'park9-q5-6 unit2-b2', symbols: 'park16-b4-1 park16-b4-2', balance: 'park8-b4', youngest: 'park17-b2-2'
@@ -217,6 +218,16 @@
         if (b === 3) return pictured('tens', data, '写出两位数', `1 个十和 ${digit} 个一组成几？`, [number(place)], `${place}。`, '一个十表示 10，把几个一加进去。');
         return inline('填出中间这个数的前一个数和后一个数。', `□　${place}　□`, '找相邻的数', `${place} 的前一个数和后一个数各是多少？`, [number(place - 1, '前一个数'), number(place + 1, '后一个数')], `前面是 ${place - 1}，后面是 ${place + 1}。`, '往前退 1，往后进 1。');
       }
+      case 'list-by-tens': {
+        const start = [0, 11, 12, 13, 14, 15][n % 6];
+        const end = [16, 17, 18, start === 0 ? 15 : 20][Math.floor(n / 6)];
+        const matching = Array.from({ length: end - start + 1 }, (_, i) => start + i).filter(value => Math.floor(value / 10) === 1);
+        const instructions = `在 ${start}～${end} 中，十位上是“1”的数有：`;
+        return inline(instructions, ['＿，', '数一数，一共有＿个。'], '找出十位上是 1 的数',
+          `${instructions}写出所有符合条件的数，再数一数一共有几个。`,
+          [{ label: '所有符合条件的数', numbers: matching }, number(matching.length, '一共有几个')],
+          `${matching.join('、')}，一共有 ${matching.length} 个。`, '只在给出的范围里找十位是 1 的数。按顺序写，再数一数，别漏掉两头。');
+      }
       case 'figures': {
         const shapes = ['○', '△', '□', '◇', '♥', '▲', '■', '●'];
         const at = n % 8, left = b === 3;
@@ -297,7 +308,7 @@
       const order = pattern === TWO_STEP_TOPIC
         ? shuffle([0, 1, 2, 3], random).map(kind => shuffle(indices.filter(n => n % 4 === kind), random)) : null;
       const slots = order ? Array.from({ length: variants / 4 }, (_, i) => order.map(group => group[i])).flat() : shuffle(indices, random);
-      return slots.map(n => ({ id: `extension:v:${pattern}:${n}`, build: () => make(pattern, n, source) }));
+      return slots.map(n => ({ id: variantId(pattern, n), build: () => make(pattern, n, source) }));
     };
     const arrange = choices => choices.sort((a, b) => priority(a.id) - priority(b.id));
     const shuffled = shuffle(sources, random);
@@ -305,7 +316,8 @@
       ? (spreadPapers ? interleavePapers(shuffled) : shuffled).map(source => {
         const pattern = recordPattern.get(source.id);
         const topic = topics?.includes(TWO_STEP_TOPIC) && isTwoStep(source) ? TWO_STEP_TOPIC : source.category;
-        return { topic, source, choices: arrange((pattern ? [pattern] : topicPatterns[source.category]).flatMap(skin => generated(skin, source))) };
+        return { topic, source, assessedSourceId: pattern ? source.id : undefined,
+          choices: arrange((pattern ? [pattern] : topicPatterns[source.category]).flatMap(skin => generated(skin, source))) };
       })
       : topics.map(topic => ({ topic, choices: arrange([
         ...shuffle((classic[topic] ?? []).map((item, i) => ({ id: `extension:${topic}:${i}`, build: () => item })), random),
@@ -316,7 +328,7 @@
     for (let rank = 0; rank <= 3 && result.length < ROUND_SIZE; rank++) {
       for (let progressed = true; progressed && result.length < ROUND_SIZE;) {
         progressed = false;
-        for (const { topic, source, choices } of buckets) {
+        for (const { topic, source, assessedSourceId, choices } of buckets) {
           while (choices.length && priority(choices[0].id) <= rank) {
             const candidate = choices.shift();
             if (seen.has(candidate.id)) continue;
@@ -326,7 +338,7 @@
             if (prompts.has(signature)) continue;
             seen.add(candidate.id);
             prompts.add(signature);
-            result.push({ ...item, topicId: topic, source, rewardId: candidate.id });
+            result.push({ ...item, topicId: topic, source, assessedSourceId, rewardId: candidate.id });
             progressed = true;
             break;
           }
@@ -337,5 +349,40 @@
     return result;
   }
 
-  window.NotebookExtension = { ROUND_SIZE, TWO_STEP_TOPIC, createRound, paperOf, scopePapers, inExamRange, isTwoStep };
+  const canAssess = record => recordPattern.has(record.id);
+  const variantId = (pattern, n) => `extension:v:${pattern}:${n}`;
+  function validAssessmentVariant(sourceId, id) {
+    const [, pattern, index] = typeof id === 'string' ? /^extension:v:([a-z-]+):(0|[1-9]\d?)$/u.exec(id) ?? [] : [];
+    return Boolean(pattern && pattern === recordPattern.get(sourceId) && Number(index) < variants);
+  }
+
+  function assessmentRound(sources, historyOf, random = Math.random) {
+    const seen = new Set();
+    const signature = item => JSON.stringify([item.prompt, item.worksheet?.lines, item.figure]);
+    return sources.filter(canAssess).slice(0, ROUND_SIZE).flatMap(source => {
+      const pattern = recordPattern.get(source.id);
+      const { shown = [], lastPassed } = historyOf(source.id) ?? {};
+      const keyOf = id => signature(make(pattern, Number(id.split(':').at(-1)), source));
+      const passedKey = validAssessmentVariant(source.id, lastPassed) ? keyOf(lastPassed) : '';
+      const recent = new Map();
+      for (const id of shown) {
+        if (!validAssessmentVariant(source.id, id)) continue;
+        const key = keyOf(id);
+        if (!recent.has(key)) recent.set(key, shown.length - recent.size);
+      }
+      // Prefer never-shown questions, then the least recently shown after exhausting the pool.
+      const choices = shuffle(Array.from({ length: variants }, (_, i) => i), random).map(n => {
+        const item = make(pattern, n, source);
+        return { item, n, key: signature(item) };
+      }).filter(({ key }) => key !== passedKey && !seen.has(key));
+      choices.sort((a, b) => (recent.get(a.key) ?? 0) - (recent.get(b.key) ?? 0));
+      const pick = choices[0];
+      if (!pick) return [];
+      seen.add(pick.key);
+      return [{ ...pick.item, topicId: source.category, source, rewardId: variantId(pattern, pick.n) }];
+    });
+  }
+
+  window.NotebookExtension = { ROUND_SIZE, TWO_STEP_TOPIC, createRound, paperOf, scopePapers, inExamRange, isTwoStep,
+    canAssess, assessmentRound, validAssessmentVariant };
 })();

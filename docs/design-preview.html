@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>小小错题本 · 设计规范预览</title>
+  <link rel="stylesheet" href="../site/styles.css">
+  <style>
+    body { background: var(--color-page); }
+    .review-layout { display: grid; grid-template-columns: 222px minmax(0, 1fr); min-height: 100vh; }
+    .review-nav { position: sticky; top: 0; align-self: start; height: 100vh; height: 100dvh; overflow-y: auto;
+      padding: 28px 18px 22px; background: var(--color-nav); color: #dce6d6; }
+    .review-nav :focus-visible { outline-color: var(--color-focus-dark-surface); }
+    .review-brand { display: block; margin-bottom: 22px; padding-inline: 7px; }
+    .review-brand strong { display: block; color: #fffefa; font-size: 18px; }
+    .review-brand small, .review-nav-note { color: #bdccb6; font-size: 12px; }
+    .review-nav ol { display: grid; gap: 3px; list-style: none; padding: 0; margin: 0; }
+    .review-nav li a { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 7px 9px; border-radius: 8px; font-size: 14px; }
+    .review-nav li a:hover { background: #ffffff10; }
+    .review-nav-note { display: block; margin: 22px 7px 0; }
+    .index-no, .section-no, .token { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .index-no { color: #b9d1ad; font-size: 12px; }
+    body:has(#theme:target) a[href="#theme"], body:has(#palette:target) a[href="#palette"],
+    body:has(#primary:target, #button-sizes:target, #button-matrix:target) a[href="#primary"], body:has(#secondary:target) a[href="#secondary"],
+    body:has(#utility:target) a[href="#utility"], body:has(#text-lead:target) a[href="#text-lead"],
+    body:has(#text-explain:target) a[href="#text-explain"], body:has(#text-description:target) a[href="#text-description"] {
+      background: #395646; color: #fff; }
+    .review-main { min-width: 0; width: min(100%, 1120px); margin-inline: auto; padding: clamp(18px, 4vw, 44px); }
+    .review-intro { padding: clamp(20px, 4vw, 35px); border: 1px solid #dce5d3; border-radius: 18px;
+      background: linear-gradient(90deg, #edf2e6eb, #edf2e62e), repeating-linear-gradient(0deg, #5a77541c 0 1px, transparent 1px 20px),
+        repeating-linear-gradient(90deg, #5a77541c 0 1px, transparent 1px 20px), #f1f1df; }
+    .review-intro h1 { margin: 8px 0; font-size: clamp(28px, 4.2vw, 43px); line-height: 1.18; }
+    .review-intro p { max-width: 40em; }
+    .review-intro .button-row { margin-top: 13px; }
+    .review-section { padding: clamp(15px, 3.2vw, 25px); margin-top: 18px; scroll-margin-top: 16px;
+      background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 15px; box-shadow: var(--shadow); }
+    .review-section:focus { outline: none; }
+    .review-section:target { border-color: #8fa98b; box-shadow: 0 0 0 3px var(--color-primary-tint); }
+    .review-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px; margin-bottom: 5px; }
+    .review-heading h2 { font-size: 20px; line-height: 1.35; }
+    .section-no { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 8px;
+      color: var(--color-primary); background: var(--color-primary-tint); font-size: 13px; font-weight: 700; }
+    .review-demo { margin-top: 13px; overflow-wrap: anywhere; }
+    .theme-scene { display: grid; grid-template-columns: minmax(86px, 26%) minmax(0, 1fr); min-height: 132px;
+      background: var(--color-page); border: 1px solid var(--color-border); border-radius: 11px; overflow: hidden; }
+    .theme-rail { padding: 14px 10px; background: var(--color-nav); color: #dce6d6; font-size: 13px; }
+    .theme-active { display: block; margin-top: 7px; padding: 5px 8px; border-radius: 6px; background: #395646; color: #fff; }
+    .theme-paper { padding: 12px; }
+    .theme-card { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--color-border); border-radius: 9px;
+      background: var(--color-surface); }
+    .theme-card strong { font-size: 17px; }
+    .palette-set + .palette-set { margin-top: 18px; }
+    .palette-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 9px; margin-bottom: 8px; }
+    .palette-head h3 { font-size: 16px; }
+    .palette-head .tag { white-space: nowrap; }
+    .swatches { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; }
+    .swatch { appearance: none; display: grid; overflow: hidden; min-width: 0; padding: 0; border: 1px solid var(--color-border);
+      border-radius: 7px; background: var(--color-surface); text-align: left; }
+    .swatch:hover { border-color: var(--color-primary-soft); }
+    .swatch[aria-current] { border-color: var(--color-text); box-shadow: 0 0 0 1px var(--color-text); }
+    .swatch-color { display: grid; align-items: start; min-height: 52px; padding: 6px; background: var(--swatch); font-size: 12px; font-weight: 700; }
+    .palette-green .swatch:nth-child(n+5) .swatch-color, .palette-gold .swatch:nth-child(n+6) .swatch-color { color: #fff; }
+    .swatch-label { display: block; padding: 5px 3px; text-align: center; color: var(--color-text); font-size: clamp(10px, 1vw, 12px); }
+    .palette-reading { margin-top: 9px; }
+    .size-comparison { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .size-example { display: grid; align-content: start; gap: 8px; padding: 10px; border: 1px solid var(--color-border);
+      border-radius: 9px; background: var(--color-surface); }
+    .size-example .button { justify-self: start; margin-block: 8px; }
+    .size-example strong { font-size: 14px; }
+    .size-spec { white-space: nowrap; }
+    .float-example { position: relative; min-height: 106px; overflow: hidden; padding: 14px 88px 14px 14px;
+      border: 1px solid #d9e2d1; border-radius: 9px; background-color: var(--color-primary-tint);
+      background-image: linear-gradient(#49654b19 1px, transparent 1px), linear-gradient(90deg, #49654b19 1px, transparent 1px); background-size: 15px 15px; }
+    .float-example strong { display: block; font-size: 18px; }
+    .float-example .float-target { position: absolute; top: 5px; right: 6px; }
+    .matrix-sizer { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; margin: 0; padding: 0; border: 0; }
+    .matrix-sizer label { position: relative; display: grid; place-items: center; min-width: 44px; min-height: 44px;
+      padding: 0 8px; border: 1px solid var(--color-control-border); border-radius: 7px; background: var(--color-surface); cursor: pointer; }
+    .matrix-sizer label:has(:checked) { background: var(--color-primary-tint); color: var(--color-primary-deep); border-color: var(--color-primary-soft); font-weight: 650; }
+    .matrix-sizer label:has(:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+    .matrix { width: 100%; border-spacing: 0 5px; table-layout: fixed; }
+    .matrix th, .matrix td { padding: 3px; }
+    .matrix thead th { font-weight: 600; }
+    .matrix thead th:first-child { width: 93px; }
+    .matrix tbody th { text-align: left; }
+    .matrix tbody th small { display: block; color: var(--color-text-description); font-size: 11px; font-weight: 400; }
+    .variant-btn.button { --variant-ink: var(--matrix-ink, var(--color-text)); --variant-fill: var(--matrix-fill, var(--color-text));
+      --variant-edge: var(--matrix-edge, #657068); --variant-faint: var(--matrix-faint, #eceee9);
+      width: 100%; padding-inline: 4px; white-space: nowrap; color: var(--variant-ink); }
+    .matrix-primary { --matrix-ink: var(--color-primary); --matrix-fill: var(--color-primary); --matrix-edge: var(--color-primary-deep); --matrix-faint: var(--color-primary-tint); }
+    .matrix-secondary { --matrix-ink: var(--color-secondary-deep); --matrix-fill: var(--color-secondary); --matrix-edge: var(--color-secondary-deep); --matrix-faint: var(--color-secondary-tint); }
+    .matrix-danger { --matrix-ink: #8d382c; --matrix-fill: #8d382c; --matrix-edge: #6a2820; --matrix-faint: #f9e5e3; }
+    .variant-btn.button[data-variant="solid"] { color: #fff; background: var(--variant-fill); border-color: var(--variant-edge); }
+    .variant-btn.button[data-variant="solid"]:hover { background: var(--variant-edge); }
+    .variant-btn.button[data-variant="outlined"], .variant-btn.button[data-variant="dashed"] { border-color: var(--matrix-edge, var(--color-control-border)); }
+    .variant-btn.button[data-variant="dashed"] { border-style: dashed; }
+    .variant-btn.button:not([data-variant="solid"]):hover { background: var(--variant-faint); }
+    .variant-btn.button[data-variant="filled"] { background: var(--variant-faint); border-color: transparent; }
+    .variant-btn.button[data-variant="filled"]:hover { border-color: var(--variant-edge); }
+    .variant-btn.button[data-variant="text"], .variant-btn.button[data-variant="link"] { background: transparent; border-color: transparent; }
+    .variant-btn.button[data-variant="link"] { text-decoration: underline; text-underline-offset: 3px; }
+    .matrix-note { margin-top: 7px; }
+    .component-frame { display: grid; gap: 10px; padding: 13px; border: 1px solid var(--color-border); border-radius: 10px; background: #f7f8f2; }
+    .component-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; }
+    .component-heading strong { font-size: 14px; }
+    .component-frame .button-row { gap: 6px 9px; }
+    .demo-feedback { min-height: 18px; }
+    .demo-spec { display: flex; flex-wrap: wrap; gap: 5px 11px; margin-top: 10px; }
+    .demo-spec > span { padding: 2px 7px; border-radius: 5px; background: var(--color-primary-tint); color: var(--color-primary-deep); }
+    .type-sample { display: grid; gap: 5px; border-left: 3px solid #b4c8a9; padding: 11px 13px; background: #f7f8f2; border-radius: 0 8px 8px 0; }
+    .review-footer { margin-top: 19px; }
+    .review-footer a { text-decoration: underline; text-underline-offset: 3px; }
+    @media (max-width: 1060px) { .swatches { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+    @media (max-width: 920px) {
+      .matrix, .matrix tbody { display: block; }
+      .matrix thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+      .matrix tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding-bottom: 8px; }
+      .matrix tbody th { grid-column: 1 / -1; }
+    }
+    @media (max-width: 720px) {
+      .review-layout { display: block; }
+      .review-nav { position: static; height: auto; overflow: visible; padding: 13px 14px; }
+      .review-nav ol { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .review-brand { margin-bottom: 7px; }
+      .review-nav-note { display: none; }
+      .review-nav li a { gap: 5px; padding: 5px 6px; font-size: 12px; }
+    }
+    @media (max-width: 550px) {
+      .size-comparison { grid-template-columns: 1fr; }
+      .size-example { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; }
+      .size-example .button { grid-column: 2; grid-row: 1 / span 2; margin: 8px 0; }
+    }
+  </style>
+</head>
+<body id="top">
+  <a class="skip" href="#review-main">跳到规范正文</a>
+  <div class="review-layout">
+    <aside class="review-nav">
+      <a href="#top" class="review-brand"><strong>小小错题本</strong><small>设计规范 · 逐项对照</small></a>
+      <nav aria-label="规范目录">
+        <ol>
+          <li><a href="#theme"><span class="index-no">01</span>主题色</a></li>
+          <li><a href="#palette"><span class="index-no">02</span>主色和深浅色</a></li>
+          <li><a href="#primary"><span class="index-no">03</span>主要按钮</a></li>
+          <li><a href="#secondary"><span class="index-no">04</span>次要按钮</a></li>
+          <li><a href="#utility"><span class="index-no">05</span>辅助按钮</a></li>
+          <li><a href="#text-lead"><span class="index-no">06</span>解释性主要文字</a></li>
+          <li><a href="#text-explain"><span class="index-no">07</span>解释性文字</a></li>
+          <li><a href="#text-description"><span class="index-no">08</span>描述性文字</a></li>
+        </ol>
+      </nav>
+      <span class="review-nav-note">复用错题本样式 · 本地评审稿</span>
+    </aside>
+
+    <main class="review-main" id="review-main" tabindex="-1">
+      <header class="review-intro">
+        <span class="eyebrow">组件样例 · 08 项</span>
+        <h1>网页设计规范</h1>
+        <p class="explain">主题和基础控件复用错题本样式。对照两套色板和按钮矩阵，再逐项看文字层级。样例可点、可悬停，不保存学习记录。</p>
+        <div class="button-row"><a class="button primary" href="#button-sizes">看按钮大小</a><a class="button" href="#button-matrix">看按钮矩阵</a><a class="button" href="#palette">看两套色板</a></div>
+      </header>
+
+      <section id="theme" class="review-section" tabindex="-1" aria-labelledby="theme-title">
+        <div class="review-heading"><span class="section-no">01</span><h2 id="theme-title">主题色</h2></div>
+        <p class="explain">深绿导航、纸张底、米白卡面。三科共用同一种动作色。</p>
+        <div class="review-demo theme-scene" aria-label="主题应用预览">
+          <div class="theme-rail">深绿导航<span class="theme-active">语文</span></div>
+          <div class="theme-paper"><div class="theme-card"><strong>语文错题本</strong><p class="description">纸张底 / 米白卡面 / 绿主色</p>
+            <div><button class="button primary" type="button" data-demo="错题录入">错题录入</button></div></div></div>
+        </div>
+        <p class="description demo-feedback" role="status"></p>
+      </section>
+
+      <section id="palette" class="review-section" tabindex="-1" aria-labelledby="palette-title">
+        <div class="review-heading"><span class="section-no">02</span><h2 id="palette-title">主色与次要色色板</h2></div>
+        <p class="explain">参考 Ant Design 的 10 阶、以第 6 阶为基准的布局。色值按当前错题本的深绿和纸张底做了调整，不套用 Ant Design 默认蓝。</p>
+        <div class="review-demo palette-set palette-green">
+          <div class="palette-head"><h3>主题色 · 松针绿</h3><span class="tag sage">06 · #2D563D</span><p class="description">用于三科的主要操作与选中状态。</p></div>
+          <div class="swatches" role="group" aria-label="主题色十阶色板">
+            <button class="swatch" type="button" style="--swatch:#F3F8F1"><span class="swatch-color">01</span><code class="swatch-label token">#F3F8F1</code></button>
+            <button class="swatch" type="button" style="--swatch:var(--color-primary-tint)"><span class="swatch-color">02</span><code class="swatch-label token">#E8F0E2</code></button>
+            <button class="swatch" type="button" style="--swatch:#A7C4A1"><span class="swatch-color">03</span><code class="swatch-label token">#A7C4A1</code></button>
+            <button class="swatch" type="button" style="--swatch:#6B996F"><span class="swatch-color">04</span><code class="swatch-label token">#6B996F</code></button>
+            <button class="swatch" type="button" style="--swatch:var(--color-primary-soft)"><span class="swatch-color">05</span><code class="swatch-label token">#3F6D50</code></button>
+            <button class="swatch" type="button" aria-current="true" style="--swatch:var(--color-primary)"><span class="swatch-color">06</span><code class="swatch-label token">#2D563D</code></button>
+            <button class="swatch" type="button" style="--swatch:var(--color-primary-deep)"><span class="swatch-color">07</span><code class="swatch-label token">#21472F</code></button>
+            <button class="swatch" type="button" style="--swatch:#1A3A27"><span class="swatch-color">08</span><code class="swatch-label token">#1A3A27</code></button>
+            <button class="swatch" type="button" style="--swatch:#132E1E"><span class="swatch-color">09</span><code class="swatch-label token">#132E1E</code></button>
+            <button class="swatch" type="button" style="--swatch:#0D2116"><span class="swatch-color">10</span><code class="swatch-label token">#0D2116</code></button>
+          </div>
+        </div>
+        <div class="palette-set palette-gold">
+          <div class="palette-head"><h3>次要色 · 麦芽金</h3><span class="tag amber">06 · #986522</span><p class="description">用于待复习、笔顺当前笔和小猫成长等暖色强调，不取代主绿。</p></div>
+          <div class="swatches" role="group" aria-label="次要色十阶色板">
+            <button class="swatch" type="button" style="--swatch:#FCF7EE"><span class="swatch-color">01</span><code class="swatch-label token">#FCF7EE</code></button>
+            <button class="swatch" type="button" style="--swatch:#F6EAD3"><span class="swatch-color">02</span><code class="swatch-label token">#F6EAD3</code></button>
+            <button class="swatch" type="button" style="--swatch:#DFC69D"><span class="swatch-color">03</span><code class="swatch-label token">#DFC69D</code></button>
+            <button class="swatch" type="button" style="--swatch:#C9A36F"><span class="swatch-color">04</span><code class="swatch-label token">#C9A36F</code></button>
+            <button class="swatch" type="button" style="--swatch:#B28247"><span class="swatch-color">05</span><code class="swatch-label token">#B28247</code></button>
+            <button class="swatch" type="button" aria-current="true" style="--swatch:#986522"><span class="swatch-color">06</span><code class="swatch-label token">#986522</code></button>
+            <button class="swatch" type="button" style="--swatch:#794D1B"><span class="swatch-color">07</span><code class="swatch-label token">#794D1B</code></button>
+            <button class="swatch" type="button" style="--swatch:#653E17"><span class="swatch-color">08</span><code class="swatch-label token">#653E17</code></button>
+            <button class="swatch" type="button" style="--swatch:#523012"><span class="swatch-color">09</span><code class="swatch-label token">#523012</code></button>
+            <button class="swatch" type="button" style="--swatch:#3E230E"><span class="swatch-color">10</span><code class="swatch-label token">#3E230E</code></button>
+          </div>
+        </div>
+        <p class="description palette-reading" role="status">点色块复制色值。第 06 阶的细框标出每套的基准色。</p>
+      </section>
+
+      <section id="primary" class="review-section" tabindex="-1" aria-labelledby="primary-title">
+        <div class="review-heading"><span class="section-no">03</span><h2 id="primary-title">主要按钮</h2></div>
+        <p class="explain-lead">「已订正」是主操作：绿实底、深绿边框、白字。</p>
+        <div class="review-demo component-frame">
+          <div class="component-heading"><strong>字卡底部</strong><span class="description">和「回错题本」并排对比</span></div>
+          <div class="button-row"><button type="button" class="button primary" data-demo="已订正">已订正</button><button type="button" class="button" data-demo="回错题本">回错题本</button></div>
+          <div class="button-row"><button type="button" class="button primary" disabled>已订正</button><span class="description">禁用状态</span></div>
+          <p class="description demo-feedback" role="status">可试点第一个按钮，也可用 Tab 查看聚焦样式。</p>
+        </div>
+        <div class="demo-spec description"><span>14px / 20px · 字重 650</span><span>高度 ≥ 44px · 圆角 9px</span><span>1px 深绿边框</span></div>
+        <div class="review-demo component-frame" id="button-sizes">
+          <div class="component-heading"><strong>按钮尺寸</strong><span class="description">L 为项目默认；颜色、样式和大小可独立选择</span></div>
+          <div class="size-comparison">
+            <div class="size-example"><strong>大号 L · 默认</strong><button type="button" class="button primary" data-demo="大号 · 查看">查看</button><p class="description"><span class="size-spec">44px 高 / 14px 字</span><br>提交、保存、已订正</p></div>
+            <div class="size-example"><strong>中号 M</strong><button type="button" class="button primary size-middle" data-demo="中号 · 查看">查看</button><p class="description"><span class="size-spec">36px 高 / 13px 字</span><br>筛选、列表工具</p></div>
+            <div class="size-example"><strong>小号 S</strong><button type="button" class="button primary size-small" data-demo="小号 · 查看">查看</button><p class="description"><span class="size-spec">28px 高 / 12px 字</span><br>局部控制、图上浮层</p></div>
+          </div>
+          <div class="component-heading"><strong>浮在背景上的按钮</strong><span class="description">用 S 的外观，不遮住内容</span></div>
+          <div class="float-example">
+            <strong>方格纸上的图示</strong><p class="description">看图时，右上角只放轻量工具。</p>
+            <button type="button" class="button size-small float-target" data-demo="浮层 · 放大"><span class="float-face"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="5"/><path d="m14 14 5 5M10 7.5v5M7.5 10h5"/></svg>放大</span></button>
+          </div>
+          <p class="description">浮层外观高 28px，透明点击区域至少 44 × 44px。不要用浮层承载提交等主操作。</p>
+          <p class="description demo-feedback" role="status"></p>
+        </div>
+        <div class="review-demo component-frame" id="button-matrix">
+          <div class="component-heading"><strong>按钮颜色 × 样式</strong><span class="description">4 种颜色 × 6 种样式</span></div>
+          <fieldset class="matrix-sizer description" aria-label="矩阵中的按钮尺寸">
+            <label><input class="visually-hidden" type="radio" name="matrix-size" value="large" checked>大号 L</label>
+            <label><input class="visually-hidden" type="radio" name="matrix-size" value="middle">中号 M</label>
+            <label><input class="visually-hidden" type="radio" name="matrix-size" value="small">小号 S</label>
+          </fieldset>
+          <table class="matrix" aria-label="按钮颜色与样式矩阵">
+            <thead class="description"><tr><th scope="col">颜色</th><th scope="col">Solid</th><th scope="col">Outlined</th><th scope="col">Dashed</th><th scope="col">Filled</th><th scope="col">Text</th><th scope="col">Link</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">默认<small>Default</small></th>
+                <td><button type="button" class="button variant-btn" data-variant="solid" data-demo="默认 / 实底">实底</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="outlined" data-demo="默认 / 描边">描边</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="dashed" data-demo="默认 / 虚线">虚线</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="filled" data-demo="默认 / 浅底">浅底</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="text" data-demo="默认 / 文字">文字</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="link" data-demo="默认 / 链接">链接</button></td>
+              </tr>
+              <tr class="matrix-primary"><th scope="row">主题绿<small>Primary</small></th>
+                <td><button type="button" class="button variant-btn" data-variant="solid" data-demo="主题绿 / 实底">实底</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="outlined" data-demo="主题绿 / 描边">描边</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="dashed" data-demo="主题绿 / 虚线">虚线</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="filled" data-demo="主题绿 / 浅底">浅底</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="text" data-demo="主题绿 / 文字">文字</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="link" data-demo="主题绿 / 链接">链接</button></td>
+              </tr>
+              <tr class="matrix-secondary"><th scope="row">次要金<small>Secondary</small></th>
+                <td><button type="button" class="button variant-btn" data-variant="solid" data-demo="次要金 / 实底">实底</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="outlined" data-demo="次要金 / 描边">描边</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="dashed" data-demo="次要金 / 虚线">虚线</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="filled" data-demo="次要金 / 浅底">浅底</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="text" data-demo="次要金 / 文字">文字</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="link" data-demo="次要金 / 链接">链接</button></td>
+              </tr>
+              <tr class="matrix-danger"><th scope="row">危险红<small>Danger</small></th>
+                <td><button type="button" class="button variant-btn" data-variant="solid" data-demo="危险红 / 实底">实底</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="outlined" data-demo="危险红 / 描边">描边</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="dashed" data-demo="危险红 / 虚线">虚线</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="filled" data-demo="危险红 / 浅底">浅底</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="text" data-demo="危险红 / 文字">文字</button></td>
+                <td><button type="button" class="button variant-btn" data-variant="link" data-demo="危险红 / 链接">链接</button></td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="description demo-feedback" role="status">任选一个样例试点，或用 Tab 查看聚焦状态。</p>
+        </div>
+        <p class="description matrix-note">次要色是颜色，次要按钮是操作层级。「回错题本」默认仍用中性色描边；不是所有组合都要进入正式页面。</p>
+      </section>
+
+      <section id="secondary" class="review-section" tabindex="-1" aria-labelledby="secondary-title">
+        <div class="review-heading"><span class="section-no">04</span><h2 id="secondary-title">次要按钮</h2></div>
+        <p class="explain">米白底、深色字和浅色边框。适合返回、取消或备选操作。</p>
+        <div class="review-demo component-frame">
+          <div class="button-row"><button type="button" class="button" data-demo="回错题本">回错题本</button><button type="button" class="button" data-demo="去看小猫">去看小猫</button><button type="button" class="button" disabled>不可使用</button></div>
+          <p class="description demo-feedback" role="status">字号和主按钮一致，用底色区分轻重。</p>
+        </div>
+        <div class="demo-spec description"><span>14px / 20px · 字重 650</span><span>高度 ≥ 44px · 1px 浅色边框</span></div>
+      </section>
+
+      <section id="utility" class="review-section" tabindex="-1" aria-labelledby="utility-title">
+        <div class="review-heading"><span class="section-no">05</span><h2 id="utility-title">辅助按钮</h2></div>
+        <p class="explain">查看来源用主题绿文字；笔顺控制再放轻一点，不盖过字卡主操作。</p>
+        <div class="review-demo component-frame">
+          <div class="button-row" aria-label="辅助按钮示例"><button type="button" class="button text-primary size-middle" data-demo="查看来源">查看来源</button><button type="button" class="button quiet size-small touch-control" data-demo="暂停">暂停</button><button type="button" class="button quiet size-small touch-control" data-demo="上一笔">上一笔</button><button type="button" class="button quiet size-small touch-control" data-demo="下一笔">下一笔</button></div>
+          <p class="description demo-feedback" role="status">笔顺按钮看起来轻，但点击区域仍和普通按钮一样高。</p>
+        </div>
+        <div class="demo-spec description"><span>文字按钮 M：13px / 18px · 650</span><span>笔顺按钮 S：12px / 16px · 500</span><span>笔顺点击区 ≥ 44 × 44px</span></div>
+      </section>
+
+      <section id="text-lead" class="review-section" tabindex="-1" aria-labelledby="text-lead-title">
+        <div class="review-heading"><span class="section-no">06</span><h2 id="text-lead-title">解释性主要文字</h2></div>
+        <p class="explain">孩子第一眼要读的内容，例如生字的主要意思。</p>
+        <div class="review-demo type-sample"><p class="explain-lead">「部」可以指整体中的一部分，也可以指按工作分成的单位。</p></div>
+        <div class="demo-spec description"><span>16px / 24px · 字重 650</span><span>#213329</span></div>
+      </section>
+
+      <section id="text-explain" class="review-section" tabindex="-1" aria-labelledby="text-explain-title">
+        <div class="review-heading"><span class="section-no">07</span><h2 id="text-explain-title">解释性文字</h2></div>
+        <p class="explain">给操作或内容补充一句话，不抢主要说明的注意力。</p>
+        <div class="review-demo type-sample"><p class="explain">点单字拼音听一个音；点例词卡听整个词。</p></div>
+        <div class="demo-spec description"><span>14px / 22px · 字重 400</span><span>#586359</span></div>
+      </section>
+
+      <section id="text-description" class="review-section" tabindex="-1" aria-labelledby="text-description-title">
+        <div class="review-heading"><span class="section-no">08</span><h2 id="text-description-title">描述性文字</h2></div>
+        <p class="explain">日期、来源、单位等辅助信息用这一档；不用于题干和释义。</p>
+        <div class="review-demo type-sample"><p class="description">部首：阝（右耳旁） · 笔画：10 画 · 资料：本机字卡</p></div>
+        <div class="demo-spec description"><span>12px / 18px · 字重 400</span><span>#626D63</span></div>
+      </section>
+      <footer class="review-footer description">本地评审稿 · 样例不写入错题本　<a href="#top">返回顶部</a><br>
+        参考：<a href="https://ant.design/docs/spec/colors-cn" target="_blank" rel="noopener noreferrer">Ant Design 色彩</a> · <a href="https://ant.design/components/button-cn#button-demo-color-variant" target="_blank" rel="noopener noreferrer">Ant Design 按钮</a></footer>
+    </main>
+  </div>
+  <script>
+    const matrix = document.querySelector('#button-matrix .matrix');
+    document.querySelector('.matrix-sizer').addEventListener('change', event => {
+      const size = event.target.value;
+      matrix.classList.toggle('size-middle', size === 'middle');
+      matrix.classList.toggle('size-small', size === 'small');
+    });
+    document.addEventListener('click', async event => {
+      const swatch = event.target.closest('.swatch');
+      if (swatch) {
+        const hex = swatch.querySelector('code').textContent;
+        const message = document.querySelector('.palette-reading');
+        try { await navigator.clipboard.writeText(hex); message.textContent = `已复制 ${hex}`; }
+        catch { message.textContent = `选中的色值：${hex}`; }
+        return;
+      }
+      const sample = event.target.closest('button[data-demo]');
+      const feedback = sample && (sample.closest('.component-frame') ?? sample.closest('.review-section')).querySelector('.demo-feedback');
+      if (feedback) feedback.textContent = `已试点「${sample.dataset.demo}」。这只是样例，没有保存记录。`;
+    });
+  </script>
+</body>
+</html>

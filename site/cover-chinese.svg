@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 394 240" fill="none">
+  <title>语文错题本封面 · 米字格与朱砂铅笔</title>
+  <defs>
+    <linearGradient id="blob" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f8e3c4"/>
+      <stop offset="1" stop-color="#f6ccd6"/>
+    </linearGradient>
+    <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#e0a8a0"/></pattern>
+  </defs>
+  <path d="M264 25c41-6 85 23 89 65 4 38-11 83-55 108-41 24-115 22-157-3-40-23-57-64-43-99C114 55 220 31 264 25Z" fill="url(#blob)"/>
+  <path d="M289 39c45 1 67 23 62 61-13-17-31-36-62-61Z" fill="url(#dots)"/>
+  <path d="M51 140v16m-8-8h16m272-94v14m-7-7h14M77 55v9m-4.5-4.5h9m276 90v11m-5.5-5.5h11" stroke="#c98a7a" stroke-width="2.1" stroke-linecap="round"/>
+  <path d="M73 92c0 7-4 11-11 11 7 0 11 4 11 11 0-7 4-11 11-11-7 0-11-4-11-11Zm238-66c0 5-3 8-8 8 5 0 8 3 8 8 0-5 3-8 8-8-5 0-8-3-8-8Zm-1 151c0 7-4 11-11 11 7 0 11 4 11 11 0-7 4-11 11-11-7 0-11-4-11-11Z" fill="#d8a25b"/>
+  <circle cx="101" cy="53" r="3" fill="#d59a52"/><circle cx="336" cy="110" r="2.5" fill="#d59a52"/><circle cx="72" cy="173" r="2.5" fill="#d99a94"/>
+  <path d="M102 194c-8-9-6-20-5-25 10 2 18 10 20 23-3-19 1-30 13-38 6 15 1 32-11 44M98 191c-8-6-15-7-23-4 6 10 15 15 29 15" fill="#b7ca9a"/>
+  <path d="M101 183c6 4 12 12 15 21" stroke="#8ba677" stroke-width="1.5" stroke-linecap="round"/>
+  <g transform="rotate(-6 192 122)">
+    <rect x="122" y="57" width="154" height="152" rx="12" fill="#8a4a3a" opacity=".14"/>
+    <rect x="116" y="51" width="154" height="152" rx="12" fill="#c96a52"/>
+    <rect x="119" y="49" width="148" height="151" rx="10" fill="#f3e2cc"/>
+    <rect x="119" y="45" width="146" height="150" rx="10" fill="#fffdf4" stroke="#cf8a72" stroke-width="1.4"/>
+    <g stroke="#a04a38" stroke-width="3.4" stroke-linecap="round"><path d="M123 66h-11m11 21h-11m11 21h-11m11 21h-11m11 21h-11m11 21h-11"/></g>
+    <path d="M145 62h34" stroke="#e0a08c" stroke-width="2" stroke-linecap="round"/>
+    <path d="M245 54c0 4-2.5 6.5-6.5 6.5 4 0 6.5 2.5 6.5 6.5 0-4 2.5-6.5 6.5-6.5-4 0-6.5-2.5-6.5-6.5Z" fill="#d8a25b"/>
+    <rect x="142" y="76" width="104" height="104" stroke="#dd8a70" stroke-width="1.6"/>
+    <path d="M142 76l104 104M246 76 142 180M194 76v104M142 128h104" stroke="#eebfa8" stroke-width="1.2" stroke-dasharray="5 4"/>
+    <text x="194" y="99" text-anchor="middle" fill="#b05a44" font-family="Georgia, serif" font-size="17" font-style="italic">z&#236;</text>
+    <text x="194" y="165" text-anchor="middle" fill="#43362e" font-family="'Kaiti SC', STKaiti, KaiTi, 'DFKai-SB', serif" font-size="62">&#23383;</text>
+    <path d="M170 188h48" stroke="#d9a08a" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(299 62) rotate(18)">
+    <path d="M6 0h6a5 5 0 0 1 5 5v14H1V5a5 5 0 0 1 5-5Z" fill="#e8a49b"/>
+    <path d="M1 17h16v12H1z" fill="#efe2b8"/>
+    <path d="M1 27h16v95H1z" fill="#c8503c"/>
+    <path d="M6 27h5v95H6z" fill="#e0705a"/>
+    <path d="M1 122h16l-8 17-8-17Z" fill="#ecd0a4"/>
+    <path d="m6 133 3 6 3-6H6Z" fill="#4a3a35"/>
+    <path d="M1 22h16" stroke="#b4a17a" stroke-width="1.2"/>
+  </g>
+</svg>

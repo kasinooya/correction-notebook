@@ -24,7 +24,7 @@
       question: '△＋○＝7，△＋○＋○＝12。△ 和 ○ 各表示几？', answer: '○＝5，△＝2。', hint: '第二行多了一个 ○，12－7＝5。再算 7－5＝2。' }
   ];
   const byTopic = Object.fromEntries(topics.map(topic => [topic.id, topic]));
-  const statusText = { pending: '待复习', mastered: '已掌握', verify: '待核对' };
+  const statusText = { pending: '待复习', corrected: '已订正', mastered: '已掌握' };
   function svgFigure(body, width, height, label) {
     return `<svg class="figure-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><g font-family="inherit">${body}</g></svg>`;
   }
@@ -187,7 +187,8 @@
         answer: '△＝5，○＝2。', hint: '两个 △ 合起来是 10，先求一个 △ 是 5；再算 7－5＝2。' }
     ]
   };
-  const routes = { overview: '错题总览', garden: '知识园地', practice: '错题重练', extension: '举一反三', cat: '我的小猫', analysis: '错题分析', backup: '数据备份' };
+  const routes = { overview: '数学错题本', garden: '知识园地', practice: '错题重练', extension: '举一反三', assessment: '考试自检', cat: '我的小猫', analysis: '错题分析', backup: '数据备份', chinese: '语文错题本', english: '英语错题本' };
+  const mathRoutes = new Set(['overview', 'garden', 'practice', 'extension', 'assessment', 'analysis']);
   const fields = { title: 90, question: 1200, answer: 800, hint: 1000, source: 110, note: 280 };
   const maxRecords = 500;
   const paperPrefix = 'data:image/webp;base64,';
@@ -201,7 +202,10 @@
   // stable snapshot instead of inheriting an older single-version selection.
   const activeVersionKey = `${key}.versionSelection`;
   const learningKey = `${key}.learning`;
+  const examHistoryKey = `${key}.examHistory`;
   const petKey = `${key}.cat`;
+  const petTestKey = `${petKey}.test`;
+  const petTestModeKey = `${petKey}.testMode`;
   const main = document.getElementById('main-content');
   const dialog = document.getElementById('dialog');
   const dialogContent = document.getElementById('dialog-content');
@@ -218,7 +222,18 @@
     return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
   };
   const cat = window.NotebookCat.createStore(petKey, today);
+  const testCat = window.NotebookCat.createStore(petTestKey, today, { test: true });
+  let petTesting = false;
+  try { petTesting = localStorage.getItem(petTestModeKey) === '1'; } catch {}
+  // Math earns into the real wallet; only the cat screen switches to the sandbox.
+  const displayedCat = () => petTesting ? testCat : cat;
+  const languageData = window.NotebookLanguageData;
+  const languageStore = languageData.createStore(`${key}.language`, today);
+  const language = window.NotebookLanguage.create({ main, store: languageStore, today, icon, esc,
+    render: renderRoute,
+    statsRow, statusTabs, shortDate, toast, confirmRemoval, download: downloadJSON });
   const extensionBank = window.NotebookExtension;
+  const assessment = window.NotebookAssessment;
   const twoStepTopic = { id: extensionBank.TWO_STEP_TOPIC, label: '20 以内两步运算', tone: 'sage' };
   const extensionTopics = [topics[0], twoStepTopic, ...topics.slice(1)];
   const reviewAnswers = window.NOTEBOOK_REVIEW_ANSWERS;
@@ -249,7 +264,7 @@
       const fail = () => { throw new Error(`第 ${index + 1} 道题格式不正确。`); };
       if (!item || typeof item !== 'object' || typeof item.id !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(item.id)
           || ids.has(item.id) || !validDate(item.date) || !owns(byTopic, item.category)) fail();
-      const status = item.status ?? 'pending';
+      const status = item.status === 'verify' ? 'pending' : item.status ?? 'pending';
       if (!owns(statusText, status)) fail();
       ids.add(item.id);
       const record = { id: item.id, date: item.date, category: item.category, status };
@@ -295,9 +310,11 @@
     if (!states || typeof states !== 'object') return result;
     for (const [id, state] of Object.entries(states)) {
       if (!/^[A-Za-z0-9_-]{1,80}$/.test(id) || !state || typeof state !== 'object') continue;
-      const status = owns(statusText, state.status) ? state.status : 'pending';
+      const passes = extensionBank.validAssessmentVariant(id, state.lastVariant) ? assessment.passCount(state) : 0;
+      const status = state.status === 'mastered' && !passes ? 'corrected'
+        : owns(statusText, state.status) ? state.status : 'pending';
       const note = typeof state.note === 'string' ? state.note.trim().slice(0, fields.note) : '';
-      if (status !== 'pending' || note) result[id] = { status, note };
+      if (status !== 'pending' || note) result[id] = { status, note, ...(passes ? { passes, lastVariant: state.lastVariant } : {}) };
     }
     return result;
   }
@@ -318,10 +335,22 @@
     return validateStates(learningSeed.states ?? learningSeed);
   }
 
+  function loadExamHistory() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(examHistoryKey));
+      return new Map(Object.entries(saved ?? {}).flatMap(([id, shown]) => {
+        if (!Array.isArray(shown)) return [];
+        const valid = [...new Set(shown.filter(variant => extensionBank.validAssessmentVariant(id, variant)))];
+        return valid.length ? [[id, valid]] : [];
+      }));
+    } catch { return new Map(); }
+  }
+
   let storageError = '';
   let activeVersion = loadActiveVersion();
   let pendingVersion = activeVersion;
   let learning = loadLearning();
+  const examHistory = loadExamHistory();
 
   function applyLearning(record) {
     const state = learning[record.id];
@@ -349,11 +378,15 @@
   let filters = { status: 'all', q: '', category: 'all', limit: pageSize };
   let practice = null;
   let extension = null;
+  let mathExam = null;
+  const batchLastRound = new Map();
+  let batchRound = 0;
   let extensionChoices = defaultExtensionChoices();
   let choosingExtension = true;
   let modalTrigger;
   let toastTimer;
   let petPlayCount = 0;
+  let stopPetAnimation = () => {};
 
   function toast(text) {
     const box = $('#toast');
@@ -363,21 +396,39 @@
     toastTimer = setTimeout(() => box.classList.remove('visible'), 3200);
   }
 
-  function rewardCorrect(id) {
-    if (!id) toast('答对啦！本轮看过答案，这道题不计积分。');
-    else if (cat.reward(id)) toast(`答对啦！小猫积分 +${window.NotebookCat.POINTS_PER_CORRECT}${cat.temporary ? '（暂未保存）' : ''}`);
-    else toast('答对啦！这道题今天已经拿过积分。');
+  function recordAttempt(id, correct, notify = correct) {
+    const result = cat.attempt('math', id, correct);
+    if (notify) toast({
+      earned: `答对啦！数学积分 +${window.NotebookCat.POINTS_PER_CORRECT}${cat.temporary ? '（暂未保存）' : ''}`,
+      duplicate: '答对啦！这道题今天已经拿过积分。',
+      practice: '答对啦！这次是订正，不计积分。',
+      retried: '答对啦！这次是订正或重练，不重复计积分。',
+      limit: '答对啦！今天的数学积分已攒满。'
+    }[result]);
+    return result;
   }
 
   function catView() {
-    const state = cat.sync();
-    return window.NotebookCat.view(state, { icon, esc, temporary: cat.temporary });
+    const store = displayedCat();
+    const state = store.sync();
+    return window.NotebookCat.view(state, { icon, esc, temporary: store.temporary,
+      correctToday: (petTesting ? cat.sync() : state).earned.length });
+  }
+
+  function setPetTesting(enabled) {
+    petTesting = enabled;
+    try { localStorage.setItem(petTestModeKey, enabled ? '1' : '0'); } catch {}
+  }
+
+  function refreshPetTestCounts() {
+    const counts = dialog.open && $('#pet-test-counts', dialog);
+    if (counts) counts.textContent = window.NotebookCat.testCounts(testCat.sync());
   }
 
   function saveLearning(next, message) {
     learning = next;
     persist();
-    toast(storageError ? `${message}（当前页面，建议立即导出学习数据）` : message);
+    if (message) toast(storageError ? `${message}（当前页面，建议立即导出学习数据）` : message);
   }
 
   function saveActiveVersion(id, message) {
@@ -388,9 +439,9 @@
   }
 
   function counts(items = records) {
-    const result = { all: items.length, pending: 0, mastered: 0, verify: 0, rate: '—' };
+    const result = { all: items.length, pending: 0, corrected: 0, mastered: 0, rate: '—' };
     for (const item of items) result[item.status]++;
-    if (result.all > result.verify) result.rate = `${Math.round(result.mastered * 100 / (result.all - result.verify))}%`;
+    if (result.all) result.rate = `${Math.round(result.mastered * 100 / result.all)}%`;
     return result;
   }
 
@@ -402,7 +453,8 @@
     return `<span class="tag ${topic.tone}">${topic.label}</span>`;
   };
   const sectionTitle = (title, glyph, id) => `<div class="section-title"><span class="heading-icon sage">${icon(glyph)}</span><h2 id="${id}">${title}</h2></div>`;
-  const pageHeading = (title, desc, glyph) => `<header class="page-heading"><span class="eyebrow">${icon(glyph)}一年级上学期</span><h1>${title}</h1><p>${desc}</p></header>`;
+  const pageHeading = (title, desc, glyph) => `<header class="page-heading">${mathRoutes.has(route) && route !== 'overview'
+    ? `<a class="button text-primary size-middle page-back math-back" href="#overview">${icon('left')} 数学错题本</a>` : `<span class="eyebrow">${icon(glyph)}本机存档</span>`}<h1>${title}</h1><p>${desc}</p></header>`;
   const paperImage = (item, lazy = false) => `<img class="paper-image" src="${item.paper.src}" width="${item.paper.width}" height="${item.paper.height}" alt="${esc(item.title)}：原卷题区"${lazy ? ' loading="lazy"' : ''}>`;
 
   function questionView(item, practice = false) {
@@ -411,24 +463,27 @@
       + (illustrated ? `<figure class="figure-box review-figure">${illustrated.figure}</figure>` : '');
     if (!item.paper) return fallback;
     return `<figure class="paper-card" aria-label="原卷题目">
-        <figcaption class="paper-caption"><div><strong>原卷题目</strong><span>${item.source ? `${esc(item.source)} · ` : ''}第 ${item.paper.page} 页</span></div>
-          <button class="button" data-action="view-paper" data-key="${item.id}">${icon('zoom')}放大原题</button></figcaption>
-        <div class="paper-sheet">${paperImage(item, !practice)}</div>
+        <figcaption class="paper-caption"><strong class="explain-lead">原卷题目</strong><span class="description">${item.source ? `${esc(item.source)} · ` : ''}第 ${item.paper.page} 页</span></figcaption>
+        <div class="paper-sheet"><div class="paper-toolbar"><button class="button size-small float-target" data-action="view-paper" data-key="${item.id}"><span class="float-face">${icon('zoom')}放大原题</span></button></div>${paperImage(item, !practice)}</div>
         ${item.paper.scope ? `<p class="paper-scope">${esc(item.paper.scope)}</p>` : ''}
         <details class="paper-text"><summary>查看文字题干</summary><p class="long-text">${esc(item.paper.text)}</p></details>
       </figure><div class="paper-fallback" hidden>${fallback}</div>`;
   }
 
-  function stats() {
-    const c = counts();
-    return `<div class="stats" aria-label="错题统计">${[
-      ['all', '收录错题', 'list', 'sage'], ['pending', '待复习', 'clock', 'amber'],
-      ['mastered', '已掌握', 'check', 'mint'], ['rate', '掌握率', 'target', 'slate']
+  function statsRow(values, card) {
+    return `<div class="stats" role="group" aria-label="错题统计">${[
+      ['pending', '待复习', 'clock', 'amber'], ['corrected', '已订正', 'pen', 'slate'],
+      ['mastered', '已掌握', 'check', 'mint'], ['all', '收录错题', 'list', 'sage'], ['rate', '掌握率', 'target', 'violet']
     ].map(([id, label, glyph, tone]) => {
-      const content = `<span class="stat-icon ${tone}">${icon(glyph)}</span><span class="stat-copy"><strong class="stat-value">${c[id]}</strong><span class="stat-label">${label}</span></span>`;
-      return id === 'rate' ? `<a href="#analysis" class="stat" title="查看掌握率计算口径">${content}</a>`
-        : `<button class="stat" data-action="stat" data-key="${id}">${content}</button>`;
+      const content = `<span class="stat-icon ${tone}">${icon(glyph)}</span><span class="stat-copy"><strong class="stat-value">${values[id]}</strong><span class="stat-label">${label}</span></span>`;
+      return card(id, content);
     }).join('')}</div>`;
+  }
+
+  function statusTabs(labels, counts, current, action) {
+    return `<div class="tabs" role="group" aria-label="按状态筛选">${Object.entries(labels).map(([id, label]) =>
+      `<button type="button" aria-pressed="${current === id}" ${action} data-key="${id}">${label}<span class="count">${counts[id]}</span></button>`
+    ).join('')}</div>`;
   }
 
   function knowledgeCard(topic) {
@@ -442,21 +497,30 @@
     const c = counts();
     return `<section class="hero" aria-labelledby="hero-title">
       <img class="hero-art" src="notebook.svg" alt="" width="394" height="240">
-      <div class="hero-copy"><span class="eyebrow">${icon('leaf')} 一年级上学期 · 数学</span>
+      <div class="hero-copy"><span class="eyebrow">${icon('leaf')} 一年级 · 数学</span>
         <h1 id="hero-title">数学错题本</h1><p>把做错的题弄明白，下次就做对。</p>
-        <div class="hero-actions"><button class="button primary" data-action="start">${icon('play')}开始复习</button><a class="button ghost" href="#backup">${icon('box')}数据备份</a></div>
+        <div class="hero-actions"><button class="button primary" data-action="start">${icon('play')}开始复习</button><button class="button" data-action="stat" data-key="all">${icon('list')}查看错题</button></div>
       </div>
     </section>
-    ${stats()}
+    ${statsRow(c, (id, content) => id === 'rate' ? `<a href="#analysis" class="stat" title="查看掌握率计算口径">${content}</a>`
+      : `<button class="stat" data-action="stat" data-key="${id}">${content}</button>`)}
+    <section class="section math-workbench" aria-labelledby="math-workbench-title"><div class="section-heading">
+      ${sectionTitle('数学练习', 'pen', 'math-workbench-title')}
+    </div><div class="math-shortcuts">${[
+      ['practice', 'pen', 'sage', '错题重练', '原来做错的题，再试一次'],
+      ['extension', 'spark', 'amber', '举一反三', '换一道同类题，多练一练'],
+      ['assessment', 'target', 'mint', '考试自检', `从已订正错题批量出题，每轮最多 ${extensionBank.ROUND_SIZE} 道`],
+      ['analysis', 'chart', 'slate', '错题分析', '看看哪些考点还需要练']
+    ].map(([link, glyph, tone, title, copy]) => `<a class="math-shortcut" href="#${link}">
+      <span class="stat-icon ${tone}">${icon(glyph)}</span><span><strong>${title}</strong><small>${copy}</small></span>${icon('chevron')}</a>`).join('')}</div></section>
     <section class="section" aria-labelledby="garden-heading"><div class="section-heading">
       ${sectionTitle('数学知识园地', 'leaf', 'garden-heading')}<a class="text-link" href="#garden">查看全部知识 ${icon('arrow')}</a>
     </div><div class="garden-grid">${topics.slice(0, 2).map(knowledgeCard).join('')}</div></section>
     <section class="section" id="mistakes" aria-labelledby="list-heading"><div class="section-heading">
       ${sectionTitle('错题清单', 'list', 'list-heading')}<p class="section-side">按记录日期倒序</p>
     </div><div class="notebook">
-      <div class="notebook-tools"><div class="tabs" role="group" aria-label="按状态筛选">
-        ${Object.entries({ all: '全部', ...statusText }).map(([id, text]) => `<button aria-pressed="${filters.status === id}" data-action="status-filter" data-key="${id}">${text}<span class="count">${c[id]}</span></button>`).join('')}
-      </div><div class="filters">
+      <div class="notebook-tools size-middle">${statusTabs({ all: '全部', ...statusText }, c, filters.status, 'data-action="status-filter"')}
+      <div class="filters">
         <label class="control">${icon('search')}<input id="query" type="search" maxlength="90" aria-label="搜索错题" aria-description="可搜索题目、考点或试卷来源" placeholder="搜索错题" value="${esc(filters.q)}"></label>
         <label class="control">${icon('filter')}<select id="category" aria-label="按考点筛选">${categoryOptions(filters.category, true)}</select>${icon('down')}</label>
       </div></div>
@@ -465,19 +529,21 @@
   }
 
   function recordRow(item, i, open, solved) {
-    const verified = item.status !== 'verify';
+    const readyToTest = canTest(item);
     return `<details class="record" data-record="${item.id}"${open ? ' open' : ''}><summary>
       <span class="record-num">${String(i + 1).padStart(2, '0')}</span>
       <span class="record-main"><span class="record-line">${tag(item.category)}<strong class="record-title">${esc(item.title)}</strong></span>
-        <span class="record-meta">${item.source ? `<span>${esc(item.source)}</span>` : ''}<span><time datetime="${item.date}">${shortDate(item.date)}</time></span></span>
+        <span class="record-meta description">${item.source ? `<span>${esc(item.source)}</span>` : ''}<span><time datetime="${item.date}">${shortDate(item.date)}</time></span></span>
       </span><span class="status ${item.status}">${statusText[item.status]}</span>${icon('down')}
     </summary><div class="record-detail">${questionView(item)}
       ${item.note ? `<p class="record-note">${esc(item.note)}</p>` : ''}
       <div class="answer-block long-text" data-answer${solved ? '' : ' hidden'}><strong>参考答案</strong><p>${esc(item.answer)}</p>${item.hint ? `<p>怎么想：${esc(item.hint)}</p>` : ''}</div>
       <div class="button-row">
-        ${verified ? `<button class="button primary" data-action="start-one" data-key="${item.id}">${icon('pen')}重做这题</button>` : `<button class="button primary" data-action="confirm-one" data-key="${item.id}">${icon('check')}确认收录</button>`}
-        <button class="button" data-action="show-row" aria-expanded="${solved}">${icon('eye')}${solved ? '收起解析' : '查看解析'}</button>
-      </div>
+        ${readyToTest ? `<button class="button primary" data-action="start-exam" data-key="${item.id}">${icon('target')}单题自检</button>` : ''}
+        <button class="button${readyToTest ? '' : ' primary'}" data-action="start-one" data-key="${item.id}">${icon('pen')}重做这题</button>
+        ${item.status === 'pending' ? `<button class="button" data-action="correct-one" data-key="${item.id}">${icon('check')}已订正</button>` : ''}
+        <button class="button text-primary" data-action="show-row" aria-expanded="${solved}">${icon('eye')}${solved ? '收起解析' : '查看解析'}</button>
+      </div>${assessment.passCount(learning[item.id]) === 1 ? '<p class="form-note">自检已连续通过 1 / 2 次。</p>' : ''}
     </div></details>`;
   }
 
@@ -493,8 +559,13 @@
     list.innerHTML = items.length ? items.slice(0, filters.limit).map((item, i) => recordRow(item, i, open.has(item.id), solved.has(item.id))).join('')
       : `<div class="empty"><strong>${records.length ? '没有符合条件的错题' : '还没有收录错题'}</strong>${records.length ? '换个关键词或筛选条件试试。' : '从今天做错的一道题开始吧。'}</div>`;
     $('#list-footer').innerHTML = items.length > filters.limit
-      ? `<div class="list-footer"><button class="button" data-action="more">加载更多（还有 ${items.length - filters.limit} 道）${icon('down')}</button></div>` : '';
-    each('[data-action="status-filter"]', button => button.setAttribute('aria-pressed', String(button.dataset.key === filters.status)), main);
+      ? `<div class="list-footer"><button class="button size-middle" data-action="more">加载更多（还有 ${items.length - filters.limit} 道）${icon('down')}</button></div>` : '';
+    const totals = counts();
+    each('[data-action="status-filter"]', button => {
+      button.setAttribute('aria-pressed', String(button.dataset.key === filters.status));
+      $('.count', button).textContent = totals[button.dataset.key];
+    }, main);
+    each('.stats .stat', card => { $('.stat-value', card).textContent = totals[card.dataset.key ?? 'rate']; }, main);
   }
 
   function garden() {
@@ -504,13 +575,13 @@
 
   function analysis() {
     const c = counts();
-    return pageHeading('错题分析', '看看哪些考点最需要再练一遍。', 'chart') + `<div class="panel">
-      <h2>各考点复习进度</h2><p>已掌握 ${c.mastered} / ${c.all - c.verify} 道。掌握率为 ${c.rate}，不包含待核对的 ${c.verify} 道题。</p>
+    return pageHeading('错题分析', '看看哪些考点最需要再练一遍。', 'chart') + `<div class="panel practice-shell">
+      <h2>各考点复习进度</h2><p>待复习 ${c.pending} 道，已订正 ${c.corrected} 道，已掌握 ${c.mastered} / ${c.all} 道。掌握率为 ${c.rate}。</p>
       <div class="analysis-grid">${topics.map(topic => {
         const count = counts(records.filter(item => item.category === topic.id));
-        const total = count.pending + count.mastered;
-        return `<div class="analysis-row"><strong>${topic.label}</strong><progress aria-label="${topic.label}：${count.mastered} / ${total} 已掌握" max="${Math.max(1, total)}" value="${count.mastered}"></progress>
-          <span>待复习 ${count.pending} 道</span><button class="text-link" data-action="filter-category" data-key="${topic.id}">看错题 ${icon('arrow')}</button></div>`;
+        const total = count.all;
+        return `<div class="analysis-row"><strong class="explain-lead">${topic.label}</strong><progress aria-label="${topic.label}：${count.mastered} / ${total} 已掌握" max="${Math.max(1, total)}" value="${count.mastered}"></progress>
+          <span class="description">待复习 ${count.pending} 道 · 已订正 ${count.corrected} 道</span><button class="button text-primary size-middle" data-action="filter-category" data-key="${topic.id}">看错题 ${icon('arrow')}</button></div>`;
       }).join('')}</div>
     </div>`;
   }
@@ -565,7 +636,7 @@
     if (summary.hiddenQuestions) notes.push(`当前版本有 ${summary.hiddenQuestions} 道题不在目标版本中，切换后暂不显示；它们的进度仍保留在本机。`);
     modal('切换版本并融合数据？', `<p class="explain">从「${esc(summary.current?.label ?? '当前版本')}」切换到「${esc(target.label)}」，需要先把本机学习数据与目标版本融合。</p>
       <ul class="topic-steps">${notes.map(note => `<li>${esc(note)}</li>`).join('')}</ul>
-      <p class="form-note">同题会保留待复习、已掌握、待核对状态和笔记。融合不会删除本机任何学习记录。</p>
+      <p class="form-note">同题会保留已订正、已掌握、测验标记和笔记。融合不会删除本机任何学习记录。</p>
       <div class="button-row"><button type="button" class="button" data-action="close" autofocus>取消</button>
       <button type="button" class="button primary" id="confirm-version-switch">${icon('check')}融合并切换</button></div>`, $(`.version-item input[data-key="${target.id}"]`));
     $('#confirm-version-switch', dialog).addEventListener('click', () => {
@@ -575,6 +646,7 @@
       saveActiveVersion(target.id, count ? `已融合 ${count} 条本机学习记录，切换到「${target.label}」` : `已切换到「${target.label}」`);
       practice = null;
       extension = null;
+      mathExam = null;
       extensionChoices = defaultExtensionChoices();
       choosingExtension = true;
       dialog.close();
@@ -584,18 +656,19 @@
 
   function backup() {
     const active = versionById.get(activeVersion);
-    return pageHeading('数据备份', '错题数据按版本管理；学习状态单独保存，切换版本不会改动已学会的记录。', 'box') + `<div class="panel">
-      <h2>错题数据版本</h2><p>每个版本保留截至当天的累计错题、知识考点和题图素材。点选其他版本时，会先说明并融合本机学习记录，再切换生效。</p>
+    return pageHeading('数据备份', '管理数学错题版本，或用 JSON 文件备份、迁移学习进度。', 'box') + `<section class="panel" aria-labelledby="version-title">
+      ${sectionTitle('数学错题数据版本', 'book', 'version-title')}<p>每个版本保留截至当天的累计错题、知识考点和原题图。点选其他版本时，会先说明并融合本机学习记录，再切换生效。</p>
       <div class="version-list">${[...versions].reverse().map(versionRow).join('')}</div>
       <p class="backup-note">当前生效：${active ? `${esc(active.label)} · ${active.records.length} 道` : '无'}。本机学习记录单独保存；切换版本不会删除原有进度。</p>
-    </div><div class="panel">
-      <h2>本地学习数据</h2><p>单独记录每道题「待复习 / 已掌握 / 待核对」。已学会的状态会一直保留；切换版本时只更新错题数据，不改动这里。</p>
-      <div class="button-row"><button class="button primary" data-action="export-learning">${icon('download')}导出学习数据 JSON</button></div>
+    </section><section class="section" aria-labelledby="math-backup-title"><div class="section-heading">${sectionTitle('数学学习进度', 'box', 'math-backup-title')}</div>
+    <div class="backup-grid"><div class="panel">
+      <h3 class="explain-lead">导出学习数据</h3><p>单独保存每道数学错题的复习状态，不包含原题图片。</p>
+      <div class="button-row"><button class="button" data-action="export-learning">${icon('download')}导出学习数据 JSON</button></div>
     </div><form class="panel" id="learning-import-form">
-      <h2>导入学习数据</h2><p id="learning-import-instructions" class="backup-note">选择之前导出的「学习数据 JSON」。导入采用合并：已学会的状态不会被覆盖。</p>
+      <h3 class="explain-lead">导入学习数据</h3><p id="learning-import-instructions">选择之前导出的文件。导入会合并进度，不会覆盖已学会的状态。</p>
       <div class="button-row"><input class="import-file" type="file" name="file" aria-label="选择学习数据备份" aria-describedby="learning-import-instructions" accept=".json,application/json" required>
       <button class="button" type="submit">${icon('upload')}读取学习数据</button></div><p class="error" role="alert" hidden></p>
-    </form>`;
+    </form></div></section>` + language.backupView();
   }
 
   function practiceItem() {
@@ -604,7 +677,7 @@
   }
 
   function practiceView() {
-    const heading = pageHeading('错题重练', '先独立做题，提交答对就能攒小猫积分；看过答案后可以自评掌握。', 'pen');
+    const heading = pageHeading('错题重练', '用原题练习订正；订正后，连续两轮通过考试自检才算掌握。', 'pen');
     const cta = extensionCta();
     const mode = practice.mode;
     const item = practiceItem();
@@ -612,7 +685,7 @@
       const hasSession = practice.ids.length > 0;
       const canReviewMastered = records.some(item => item.status === 'mastered' && reviewChecks(item));
       return heading + `<div class="panel practice-shell"><h2>${hasSession ? '这一轮练完啦！' : '暂时没有待复习的题'}</h2>
-        <p>${hasSession ? `这一轮已完成 ${practice.finished} 道。${mode === 'sample' ? '同类练习不会改动错题掌握状态。' : '没掌握的题会留到下一轮。'}` : '可以复习已经掌握的错题，或从知识园地挑一道同类题。'}</p>
+        <p>${hasSession ? `这一轮已完成 ${practice.finished} 道。${mode === 'sample' ? '同类练习不会改动错题掌握状态。' : '订正好的题可以去考试自检。'}` : '可以自检订正过的错题，或从知识园地挑一道同类题。'}</p>
         <div class="button-row">${counts().pending ? `<button class="button primary" data-action="start">${icon('play')}开始新一轮</button>` : ''}
           ${canReviewMastered ? `<button class="button" data-action="review-mastered">${icon('pen')}再练已掌握的题</button>` : ''}
           <a class="button" href="#overview">${icon('left')}返回错题总览</a><a class="button" href="#garden">去知识园地</a></div></div>${cta}`;
@@ -623,16 +696,16 @@
       <textarea id="attempt" maxlength="500" rows="2" placeholder="也可以在练习纸上算一算">${esc(practice.response)}</textarea></label>` : '';
     const skip = `<button class="text-link" data-action="skip">${icon('arrow')}跳过这题</button>`;
     const mark = mode === 'sample' ? `<button class="button primary" data-action="next-sample">${icon('check')}完成这题</button>`
-      : `<button class="button primary" data-action="mark" data-key="mastered">${icon('check')}标记已掌握</button><button class="button" data-action="mark" data-key="pending">${icon('clock')}继续巩固</button>`;
+      : `<button class="button primary" data-action="${item.status === 'pending' ? 'correct-review' : 'next-sample'}">${icon('check')}${item.status === 'pending' ? '已订正' : '下一题'}</button><button class="button" data-action="review-again">${icon('clock')}继续巩固</button>`;
     const correct = practice.result === 'correct' ? `<p class="extension-feedback practice-correct" role="status" data-result="correct">${extensionFeedback.correct}</p>` : '';
     const result = practice.revealed ? `<section id="practice-result" aria-labelledby="practice-answer-title" tabindex="-1">
       <div class="answer-block long-text" id="practice-answer">${correct}<strong id="practice-answer-title">参考答案</strong><p>${esc(item.answer)}</p>${item.hint ? `<p>怎么想：${esc(item.hint)}</p>` : ''}</div>
       <div class="button-row">${mark}${skip}</div></section>`
       : `<div class="button-row"><button class="button${checks ? '' : ' primary'}" data-action="reveal">${icon('eye')}查看答案</button>${skip}</div>`;
     const help = !checks ? '这道题需要自主核对，不计积分。' : !practice.revealed ? '先提交再看答案；看过后，本轮这道题不计积分。'
-      : practice.result === 'correct' ? '如果已经能独立做出，可以标记为已掌握。' : '已查看答案，本轮这道题不计积分。';
+      : practice.result === 'correct' ? '订正后，可以去「考试自检」检验是否掌握。' : '已查看答案，本轮这道题不计积分。';
     return heading + `<div class="panel practice-shell">
-      <div class="practice-head">${tag(mode === 'sample' ? item.id : item.category)}<span>${mode === 'sample' ? '同类练习' : '错题'} · 第 ${practice.index + 1} / ${practice.ids.length} 道</span></div>
+      <div class="practice-head">${tag(mode === 'sample' ? item.id : item.category)}<span class="description">${mode === 'sample' ? '同类练习' : '错题'} · 第 ${practice.index + 1} / ${practice.ids.length} 道</span></div>
       ${questionView(item, true)}
       ${work}${notes}${result}
       <p class="review-tools">${help} <a class="text-link" href="#cat">去看小猫 ${icon('paw')}</a></p></div>${cta}`;
@@ -641,18 +714,18 @@
   function extensionCta() {
     return `<section class="panel extension-cta"><div class="extension-cta-copy"><span class="stat-icon amber">${icon('spark')}</span>
       <div><h2>举一反三</h2><p>选知识点或错题范围，每轮练 ${extensionBank.ROUND_SIZE} 道同类新题。</p></div></div>
-      <div class="button-row"><button class="button primary" data-action="start-extension">${icon('play')}去举一反三</button></div></section>`;
+      <div class="button-row"><button class="button" data-action="start-extension">${icon('spark')}去举一反三</button><a class="button primary" href="#assessment">${icon('target')}去考试自检</a></div></section>`;
   }
 
   function defaultExtensionChoices() {
     const papers = extensionBank.scopePapers(records);
     const paperIds = new Set(papers.map(paper => paper.title));
-    const hasPending = records.some(item => item.status === 'pending' && paperIds.has(extensionBank.paperOf(item)));
-    return { mode: hasPending ? 'mistakes' : 'topics', statuses: new Set(['pending']),
+    const hasReview = records.some(item => item.status !== 'mastered' && paperIds.has(extensionBank.paperOf(item)));
+    return { mode: hasReview ? 'mistakes' : 'topics', statuses: new Set(['pending', 'corrected']),
       topicIds: new Set(extensionTopics.map(item => item.id)), manual: false, selected: new Set(), paperIds };
   }
 
-  const extensionStatuses = ['pending', 'mastered'];
+  const extensionStatuses = Object.keys(statusText);
 
   function extensionCandidates() {
     const { statuses, topicIds, paperIds } = extensionChoices;
@@ -710,7 +783,7 @@
       `<div class="extension-paper-section"><p>${title}</p>${extensionTags('paperIds', items.map(paper =>
         [paper.title, paper.title, tone, paper.count ? '' : '未收录错题']))}</div>`).join('');
     const choices = extensionPickGroup('paperIds', '试卷范围', `<div class="extension-paper-shortcuts">
-      <button type="button" class="button" data-action="extension-week-papers">${icon('calendar')}选下周考试范围</button>
+      <button type="button" class="button size-middle" data-action="extension-week-papers">${icon('calendar')}选下周考试范围</button>
       <p>《数学乐园》8–16 ＋ 单元练习单（一）、（二）</p>
       </div>${tags}`, '<button type="button" class="text-link" data-action="extension-clear-papers">清空</button>');
     return `<details class="extension-paper-scope"${extensionChoices.paperIds.size !== papers.length ? ' open' : ''}>
@@ -740,7 +813,7 @@
             <span class="extension-mode-card"><span class="heading-icon sage">${icon(glyph)}</span>
             <span class="extension-mode-copy"><strong>${label}</strong><small aria-hidden="true">${desc}</small></span><span class="extension-mode-check">${icon('check')}</span></span></label>`).join('')}</div>
       </fieldset>
-      ${byMistake ? extensionPickGroup('statuses', '错题范围', extensionTags('statuses', extensionStatuses.map(status => [status, statusText[status], status === 'pending' ? 'amber' : 'mint']))) : ''}
+      ${byMistake ? extensionPickGroup('statuses', '错题范围', extensionTags('statuses', extensionStatuses.map(status => [status, statusText[status], { pending: 'amber', corrected: 'slate', mastered: 'mint' }[status]]))) : ''}
       ${byMistake ? extensionPaperPicker() : ''}
       ${extensionPickGroup('topicIds', '知识点', extensionTags('topicIds', extensionTopics.map(topic => [topic.id, topic.label, topic.tone])))}
       ${byMistake ? `<label class="extension-manual"><input type="checkbox" name="manual"${manual ? ' checked' : ''}>只练手动勾选的错题</label>
@@ -803,7 +876,8 @@
   function startExtensionRound(scope) {
     if (!scope) return;
     const avoid = extension?.questions.map(item => item.rewardId);
-    const questions = extensionBank.createRound({ ...scope, avoid, earned: cat.sync().earned }, analogBank)
+    const earned = cat.sync().earned;
+    const questions = extensionBank.createRound({ ...scope, avoid, earned: Array.isArray(earned) ? earned : earned.math }, analogBank)
       .map(item => ({ ...item, responses: [], result: '', peeked: false }));
     extension = { scope, questions };
     choosingExtension = false;
@@ -843,8 +917,9 @@
   }
 
   function answerForm(checks, attempt, prefix, className, promptId, worksheet) {
-    const blankPattern = worksheet?.lines.some(line => line.includes('□')) ? /(□)/ : /(○)/;
-    const placeholders = worksheet?.lines.flatMap(line => line.split(blankPattern).filter(token => token === '□' || token === '○')) ?? [];
+    const blankPattern = worksheet?.lines.some(line => line.includes('＿')) ? /(＿)/
+      : worksheet?.lines.some(line => line.includes('□')) ? /(□)/ : /(○)/;
+    const placeholders = worksheet?.lines.flatMap(line => line.split(blankPattern).filter(token => blankPattern.test(token))) ?? [];
     const field = (check, part, shape, lineIndex) => {
       const id = `${prefix}-${part}`;
       if (check.options) {
@@ -858,15 +933,19 @@
       const contextId = shape ? `${promptId} ${prefix}-line-${lineIndex}-reading` : promptId;
       const textbox = `<input id="${id}" class="extension-response${inline}" type="text"${numeric ? ' inputmode="numeric"' : ''}${contextId ? ` aria-describedby="${contextId}"` : ''}
           autocomplete="off" maxlength="${shape === '○' ? 1 : numeric ? 3 : 80}"${shape ? ` aria-label="${esc(check.label ?? placeholder)}"` : ` placeholder="${placeholder}"`} value="${esc(attempt.responses[part])}">`;
-      if (shape) return `<span class="worksheet-slot${shape === '○' ? ' is-circle' : ''}">${textbox}<span class="worksheet-blank" aria-hidden="true"></span></span>`;
+      if (shape) {
+        const style = shape === '○' ? ' is-circle' : shape === '＿' ? ` is-line${check.numbers ? ' is-list' : ''}` : '';
+        return `<span class="worksheet-slot${style}">${textbox}<span class="worksheet-blank" aria-hidden="true"></span></span>`;
+      }
       return `<div class="extension-field"><label for="${id}">${check.label ?? '我的答案'}</label>
         ${textbox}<span class="answer-line" aria-hidden="true"></span></div>`;
     };
     const validShapes = placeholders.length === checks.length && placeholders.every((shape, i) =>
-      shape === '□' ? typeof checks[i].value === 'number' : Array.isArray(checks[i].value));
+      shape === '○' ? Array.isArray(checks[i].value)
+        : typeof checks[i].value === 'number' || (shape === '＿' && checks[i].numbers));
     let part = 0;
     const worksheetMarkup = worksheet && `<div class="worksheet-lines">${worksheet.lines.map((line, lineIndex) =>
-      `<div class="worksheet-line">${validShapes ? `<span class="visually-hidden" id="${prefix}-line-${lineIndex}-reading">${esc(line.replace(/□/g, '空格').replace(/○/g, '空圈'))}</span>` : ''}${line.split(validShapes ? blankPattern : /(□)/g).map(token => {
+      `<div class="worksheet-line">${validShapes ? `<span class="visually-hidden" id="${prefix}-line-${lineIndex}-reading">${esc(line.replace(/□/g, '空格').replace(/○/g, '空圈').replace(/＿/g, '横线'))}</span>` : ''}${line.split(validShapes ? blankPattern : /(□)/g).map(token => {
         if (validShapes && blankPattern.test(token)) return field(checks[part], part++, token, lineIndex);
         if (token === '□') return '<span class="worksheet-static-blank" aria-label="方框"></span>';
         return token ? `<span>${esc(token)}</span>` : '';
@@ -880,18 +959,23 @@
     </form>`;
   }
 
-  function extensionQuestion(question, index) {
+  function extensionQuestion(question, index, exam = false) {
     const promptId = `extension-prompt-${index}`;
-    return `<article class="panel extension-card"><div class="extension-head"><span class="extension-num">${String(index + 1).padStart(2, '0')}</span><strong>${esc(question.title)}</strong>${tag(question.topicId)}</div>
+    const answer = `<details class="extension-answer"><summary>看答案与思路</summary><div class="answer-block"><strong>参考答案</strong><p>${esc(question.answer)}</p><p>怎么想：${esc(question.hint)}</p>${exam ? '' : '<p class="form-note">看过答案后再做对，不计积分。</p>'}</div></details>`;
+    return `<article class="panel extension-card"${question.source ? ` data-source-id="${esc(question.source.id)}"` : ''}><div class="extension-head"><span class="extension-num">${String(index + 1).padStart(2, '0')}</span><strong>${esc(question.title)}</strong>${tag(question.topicId)}</div>
       ${question.source ? `<p class="extension-source"><span>参考错题：${esc(question.source.title)}</span><small class="tag slate extension-source-paper">${esc(extensionBank.paperOf(question.source))}</small></p>` : ''}
       <p class="extension-prompt" id="${promptId}">${esc(question.worksheet?.instructions ?? question.prompt)}</p>
       ${question.figure ? `<figure class="figure-box${question.figure.includes('worksheet-figure') ? ' is-worksheet' : ''}">${question.figure}</figure>` : ''}
-      <div data-extension-question="${index}">${answerForm(question.checks, question, `extension-response-${index}`, '', promptId, question.worksheet)}
-        <details class="extension-answer"><summary>看答案与思路</summary><div class="answer-block"><strong>参考答案</strong><p>${esc(question.answer)}</p><p>怎么想：${esc(question.hint)}</p><p class="form-note">看过答案后，本轮这道题不计积分。</p></div></details></div>
+      <div data-extension-question="${index}">${exam && question.skipped
+        ? '<p class="explain" role="status" tabindex="-1">已跳过，不影响连续通过次数。</p>'
+        : exam && question.outcome != null
+        ? `<p class="extension-feedback" tabindex="-1" role="status" data-result="${question.outcome ? 'correct' : 'incorrect'}">${assessment.feedback(question.outcome)}${question.outcome ? '' : ' 请先订正，再开启新一轮。'}</p>${answer}`
+        : `${answerForm(question.checks, question, `extension-response-${index}`, '', promptId, question.worksheet)}${exam
+          ? `<button class="text-link" data-action="skip-exam" data-key="${index}">跳过这题</button>` : answer}`}</div>
     </article>`;
   }
 
-  function updateAnswer(form, { attempt, checks, rewardId }, submitted) {
+  function updateAnswer(form, { attempt, checks, rewardId, guided }, submitted) {
     const fields = [...form.querySelectorAll('.extension-response, .review-choices')];
     attempt.responses = fields.map(field => field.matches('input') ? field.value
       : [...field.querySelectorAll(':checked')].map(input => input.value).join('、'));
@@ -903,7 +987,12 @@
     feedback.dataset.result = attempt.result;
     feedback.textContent = extensionFeedback[attempt.result];
     if (empty >= 0) (fields[empty].querySelector('input') ?? fields[empty]).focus();
-    if (attempt.result === 'correct') rewardCorrect(rewardId);
+    if (attempt.result === 'correct' || attempt.result === 'incorrect') {
+      const correct = attempt.result === 'correct';
+      const independent = correct && !guided && !attempt.missed;
+      if (!correct) attempt.missed = true;
+      recordAttempt(rewardId, independent, correct);
+    }
     return attempt.result;
   }
 
@@ -913,30 +1002,79 @@
       const checks = reviewChecks(item);
       if (checks) return { attempt: practice, checks, rewardId: `review:${item.id}` };
     }
-    if (route === 'extension') {
+    if (route === 'extension' || route === 'assessment') {
       const wrapper = form.closest('[data-extension-question]');
-      const item = extension?.questions[wrapper?.dataset.extensionQuestion];
-      if (item) return { attempt: item, checks: item.checks, rewardId: item.peeked || $('.extension-answer', wrapper).open ? null : item.rewardId };
+      const index = wrapper?.dataset.extensionQuestion;
+      const item = (route === 'assessment' ? mathExam : extension)?.questions[index];
+      if (item && !item.skipped && item.outcome == null) return { attempt: item, checks: item.checks, rewardId: item.rewardId, index,
+        guided: item.peeked || $('.extension-answer', wrapper)?.open };
     }
     return null;
   }
 
   function extensionView() {
-    const heading = pageHeading('举一反三', `看图、读题或算一算，独立提交并答对，每道题可攒 ${window.NotebookCat.POINTS_PER_CORRECT} 小猫积分。`, 'spark');
+    const heading = pageHeading('举一反三', `首次独立提交答对，每道题可攒 ${window.NotebookCat.POINTS_PER_CORRECT} 数学积分。`, 'spark');
     if (choosingExtension || !extension) return heading + extensionSetup();
     const { scope, questions } = extension;
     const chapters = [...new Set(questions.map(item => item.topicId))];
     return heading + `<div class="panel extension-tools"><header class="extension-panel-head"><span class="heading-icon sage">${icon('list')}</span>
-      <div><h2 id="extension-round-title" tabindex="-1">本轮 ${questions.length} 道题</h2><p>${esc(scope.label)} · 作答只在本轮暂存</p></div></header>
+      <div><h2 id="extension-round-title" tabindex="-1">本轮 ${questions.length} 道题</h2><p>${esc(scope.label)} · 练习不改变原错题状态</p></div></header>
       <div class="extension-summary"><span class="chips">${chapters.map(tag).join('')}</span>
       <a class="text-link" href="#cat">去看小猫 ${icon('paw')}</a></div>
       ${scope.paperLabels?.length ? `<div class="extension-round-papers"><strong>本轮错题范围</strong><span class="chips">${scope.paperLabels.map(paper => `<span class="tag slate">${esc(paper)}</span>`).join('')}</span></div>` : ''}
-      <div class="button-row"><button class="button" data-action="extension-setup">${icon('filter')}调整出题范围</button><button class="button" data-action="extension-refresh">${icon('spark')}重新出题</button><button class="button" data-action="extension-print">${icon('download')}打印 / 存为 PDF</button></div></div>
-      <div class="extension-list">${questions.map(extensionQuestion).join('')}</div>`;
+      <div class="button-row size-middle"><button class="button" data-action="extension-setup">${icon('filter')}调整出题范围</button><button class="button" data-action="extension-refresh">${icon('spark')}重新出题</button><button class="button" data-action="extension-print">${icon('download')}打印 / 存为 PDF</button></div></div>
+      <div class="extension-list">${questions.map((question, i) => extensionQuestion(question, i)).join('')}</div>`;
+  }
+
+  const canTest = item => item.status !== 'pending' && extensionBank.canAssess(item);
+  const batchExamCandidates = () => ordered().filter(item => item.status === 'corrected' && canTest(item));
+
+  function startMathExam(targetId) {
+    const sources = targetId ? records.filter(item => item.id === targetId && canTest(item)) : batchExamCandidates()
+      .sort((a, b) => (batchLastRound.get(a.id) ?? 0) - (batchLastRound.get(b.id) ?? 0)
+        || assessment.passCount(learning[b.id]) - assessment.passCount(learning[a.id]));
+    const questions = extensionBank.assessmentRound(sources, id => ({ shown: examHistory.get(id), lastPassed: learning[id]?.lastVariant }))
+      .map(item => ({ ...item, responses: [], result: '' }));
+    if (!targetId) batchRound++;
+    for (const { source, rewardId } of questions) {
+      if (!targetId) batchLastRound.set(source.id, batchRound);
+      const previous = examHistory.get(source.id) ?? [];
+      examHistory.set(source.id, [rewardId, ...previous.filter(id => id !== rewardId)]);
+    }
+    if (questions.length) {
+      try { localStorage.setItem(examHistoryKey, JSON.stringify(Object.fromEntries(examHistory))); } catch {}
+    }
+    mathExam = { targetId, questions };
+    if (route === 'assessment') renderRoute('assessment');
+    else go('assessment');
+    $('#math-exam-title')?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
+  function mathAssessmentView() {
+    const questions = mathExam?.questions ?? [];
+    const ready = batchExamCandidates().length;
+    const targetId = mathExam?.targetId;
+    const target = targetId ? records.find(item => item.id === targetId) : null;
+    const canContinue = targetId ? target && canTest(target) : ready > 0;
+    const unfinished = questions.some(item => !item.skipped && item.outcome == null);
+    const skipped = questions.filter(item => item.skipped).length;
+    const submitted = questions.filter(item => item.outcome != null).length;
+    const heading = pageHeading('考试自检', '同一错题每轮只考一次。连续两轮首次独立答对，才算掌握。', 'target');
+    const copy = targetId ? `单题自检 · 本轮 ${questions.length} 道`
+      : questions.length ? `批量自检 · 本轮 ${questions.length} 道` : `批量自检 · 可考 ${ready} 道`;
+    return heading + `<section class="panel extension-tools"><h2 id="math-exam-title" tabindex="-1">${copy}</h2>
+      ${questions.length ? `<p class="explain" id="math-exam-progress">已提交 ${submitted} / ${questions.length} 道${skipped ? ` · 跳过 ${skipped} 道` : ''}</p>` : ''}
+      <p class="explain">${target ? `只考「${esc(target.title)}」。` : ''}${questions.length ? '先独立提交，再看答案。答错会回到待复习；没提交不影响通过次数。'
+        : ready ? `从当前版本的已订正错题出题，每轮最多 ${extensionBank.ROUND_SIZE} 道。` : '还没有需要自检的已订正错题。先从原题开始吧。'}</p>
+      <div class="button-row">${canContinue ? `<button class="button${unfinished ? '' : ' primary'}" data-action="start-exam" data-key="${esc(targetId)}">${icon('target')}${unfinished ? '换一轮自检' : questions.length ? '开始下一轮自检' : '开始批量自检'}</button>` : ''}
+      ${targetId ? '<button class="button" data-action="setup-batch-exam">返回批量自检</button>' : ''}
+      <a class="button" href="#overview">${icon('left')}回错题清单</a><button class="button" data-action="start">错题重练</button></div></section>
+      <div class="extension-list">${questions.map((item, i) => extensionQuestion(item, i, true)).join('')}</div>`;
   }
 
   function newPractice(ids, mode = 'review') {
-    practice = { ids: ids ?? ordered().filter(item => item.status === 'pending').map(item => item.id), mode, index: 0, finished: 0, revealed: false, response: '', responses: [], result: '' };
+    practice = { ids: ids ?? ordered().filter(item => item.status === 'pending').map(item => item.id), mode, index: 0, finished: 0, revealed: false, response: '', responses: [], result: '', missed: false };
   }
 
   function revealPractice() {
@@ -951,6 +1089,7 @@
     practice.index++;
     if (completed) practice.finished++;
     practice.revealed = false;
+    practice.missed = false;
     practice.response = '';
     practice.responses = [];
     practice.result = '';
@@ -960,15 +1099,29 @@
   }
 
   function renderRoute(name) {
+    if (name !== 'cat' && dialog.open && $('#pet-test-counts', dialog)) dialog.close();
+    stopPetAnimation();
+    stopPetAnimation = () => {};
+    if (route !== name && window.NotebookLanguage.activeSubject(route)) language.leave();
+    // Leaving the exam ends the open paper. A normal #assessment link always enters batch setup.
+    if (route === 'assessment' && name !== route) mathExam = null;
     route = name;
     $('#crumb').textContent = routes[name];
-    const badge = validDate(data.updated) ? `资料更新 · ${shortDate(data.updated)}` : local ? '本地错题' : '错题本';
-    $('#edition').innerHTML = `${icon(local ? 'calendar' : 'book')}<span>${badge}</span>`;
-    each('[data-route]', link => link.dataset.route === name ? link.setAttribute('aria-current', 'page') : link.removeAttribute('aria-current'));
+    const badge = mathRoutes.has(name)
+      ? validDate(data.updated) ? `资料更新 · ${shortDate(data.updated)}` : local ? '本地错题' : '错题本'
+      : name === 'cat' || name === 'backup' ? '本机存档' : '本机错题';
+    $('#edition').innerHTML = `${icon(mathRoutes.has(name) && local ? 'calendar' : 'book')}<span>${badge}</span>`;
+    each('[data-route]', link => {
+      const active = link.dataset.route === name ? 'page' : link.dataset.route === 'overview' && mathRoutes.has(name) ? 'location' : '';
+      if (active) link.setAttribute('aria-current', active);
+      else link.removeAttribute('aria-current');
+    });
     if (name === 'practice' && !practice) newPractice();
     main.innerHTML = (storageError ? `<div class="storage-alert" role="alert">${esc(storageError)}</div>` : '')
-      + ({ overview, garden, practice: practiceView, extension: extensionView, cat: catView, analysis, backup })[name]();
+      + (window.NotebookLanguage.activeSubject(name) ? language.view(name)
+        : ({ overview, garden, practice: practiceView, extension: extensionView, assessment: mathAssessmentView, cat: catView, analysis, backup })[name]());
     if (name === 'overview') renderList();
+    if (window.NotebookLanguage.activeSubject(name)) language.mount(name);
   }
 
   function go(name) {
@@ -994,14 +1147,25 @@
     modalTrigger = trigger;
     dialog.classList.toggle('wide', wide);
     dialogContent.innerHTML = `<div class="dialog-body"><div class="dialog-head"><h2 id="dialog-title">${title}</h2>
-      <button class="icon-button" data-action="close" aria-label="关闭">${icon('close')}</button></div>${content}</div>`;
+      <button class="button size-middle icon-button" data-action="close" aria-label="关闭">${icon('close')}</button></div>${content}</div>`;
     if (!dialog.open) dialog.showModal();
+  }
+
+  function confirmRemoval(word, trigger, remove) {
+    modal('删除错题？', `<p class="explain">将从当前错题本删除「<strong>${esc(word)}</strong>」及其复习进度。</p>
+      <div class="button-row"><button type="button" class="button" data-action="close" autofocus>取消</button>
+      <button type="button" class="button danger" id="confirm-remove-word">${icon('trash')}确认删除</button></div>`, trigger);
+    $('#confirm-remove-word', dialog).addEventListener('click', () => {
+      const stillHere = trigger.isConnected;
+      dialog.close();
+      if (stillHere) remove();
+    }, { once: true });
   }
 
   function viewPaper(item, trigger) {
     modal('查看原卷题目', `<div class="paper-view-tools">
-      <p>${item.source ? `${esc(item.source)} · ` : ''}第 ${item.paper.page} 页</p>
-      <div class="paper-zoom" role="group" aria-label="原题图缩放">
+      <p class="description">${item.source ? `${esc(item.source)} · ` : ''}第 ${item.paper.page} 页</p>
+      <div class="paper-zoom size-middle" role="group" aria-label="原题图缩放">
         <button class="button" data-action="zoom-paper" data-key="fit" aria-pressed="true">适合屏幕</button>
         <button class="button" data-action="zoom-paper" data-key="plus" aria-pressed="false">放大</button>
         <button class="button" data-action="zoom-paper" data-key="extra" aria-pressed="false">再放大</button>
@@ -1016,36 +1180,55 @@
       <button class="button" data-action="filter-category" data-key="${topic.id}">${icon('list')}查看相关错题</button></div>`);
   }
 
-  function setStatus(id, status) {
+  function setStatus(id, status, message) {
+    const previous = learning[id];
+    if ((previous?.status ?? 'pending') === status) return;
     const next = { ...learning };
-    if (status === 'pending' || status === 'mastered') next[id] = { status, note: '' };
-    else next[id] = { status, note: next[id]?.note ?? '' };
-    saveLearning(next, status === 'mastered' ? '已标记为掌握' : status === 'verify' ? '已标记为待核对' : '已加入待复习');
+    const note = previous?.note ?? '';
+    if (status === 'pending' && !note) delete next[id];
+    else next[id] = { status, note };
+    saveLearning(next, message);
   }
 
   function exportLearning() {
     const payload = { app: 'little-math-notebook-learning', version: 1, updated: today(), states: learning };
+    downloadJSON(payload, `数学错题本学习数据-${today()}.json`);
+  }
+
+  function downloadJSON(payload, filename) {
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `数学错题本学习数据-${today()}.json`;
+    link.download = filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function careForCat() {
-    const outcome = cat.care();
+  function showCatCare(kind) {
+    stopPetAnimation();
+    const scene = $('.pet-scene');
+    $('#pet-speech').textContent = window.NotebookCat.supplies[kind].line;
+    scene.scrollIntoView({ block: 'nearest' });
+    stopPetAnimation = window.NotebookCat.playCareAnimation(scene, kind);
+  }
+
+  function careForCat(kind) {
+    const outcome = displayedCat().care(kind);
     renderRoute('cat');
     if (!outcome) return;
-    const { moodGain, grew, woke } = outcome;
-    toast(`心情 +${moodGain}${grew ? ' · 成长经验 +5' : ''}${woke ? ' · 小猫醒来啦！' : ''}`);
-    const careButton = $('[data-action="pet-care"]');
-    (careButton.disabled ? $('[data-action="pet-play"]') : careButton)?.focus({ preventScroll: true });
+    const { moodGain, xpGain, bonus } = outcome;
+    toast(`${moodGain ? `心情 +${moodGain}` : '心情已满'} · 成长经验 +${xpGain}${bonus ? '（含本周奖励）' : ''}`);
+    showCatCare(kind);
+    $('[data-action="pet-play"]').focus({ preventScroll: true });
   }
 
   function playWithCat(button) {
-    if (!window.NotebookCat.wake(cat.sync())) { renderRoute('cat'); return; }
+    const store = displayedCat();
+    if (!window.NotebookCat.wake(store.sync())) {
+      store.pet(); renderRoute('cat'); button = $('[data-action="pet-play"]'); button.focus({ preventScroll: true });
+    }
+    stopPetAnimation();
     const lines = ['咕噜咕噜～好喜欢被摸摸！', '喵！今天也一起加油吧。', '伸个懒腰，再给你击个掌！'];
     const art = $('.pet-cat-art:not([hidden])', button);
     art.classList.remove('is-playing');
@@ -1064,7 +1247,24 @@
       window.scrollTo(0, 0);
     },
     'start-one': id => { newPractice([id]); go('practice'); },
-    'confirm-one': id => { setStatus(id, 'pending'); renderRoute('overview'); },
+    'start-exam': id => startMathExam(id),
+    'setup-batch-exam': () => {
+      mathExam = null;
+      renderRoute('assessment');
+      $('#math-exam-title').focus({ preventScroll: true });
+    },
+    'skip-exam': index => {
+      const question = mathExam?.questions[index];
+      if (!question || question.skipped || question.outcome != null) return;
+      question.skipped = true;
+      renderMathExamResult(index);
+    },
+    'correct-one': id => {
+      if (records.find(item => item.id === id)?.status !== 'pending') return;
+      setStatus(id, 'corrected', '已订正，可以去考试自检。');
+      renderList();
+      ($(`[data-record="${id}"] > summary`) ?? $('.tabs [aria-pressed="true"]'))?.focus({ preventScroll: true });
+    },
     'show-row': (_, button) => {
       const answer = $('[data-answer]', button.closest('details'));
       answer.hidden = !answer.hidden;
@@ -1090,12 +1290,42 @@
     'extension-refresh': () => startExtensionRound(extension?.scope),
     'extension-print': () => window.print(),
     'pet-care': careForCat,
+    'pet-replay': kind => { if (displayedCat().sync().unlocked.includes(kind)) showCatCare(kind); },
     'pet-play': (_, button) => playWithCat(button),
-    'pet-rename': (_, button) => modal('给小猫改名', `<form id="pet-name-form">
-      <label class="form-field">小猫的名字<input name="name" type="text" required maxlength="12" value="${esc(cat.sync().name)}" autofocus></label>
+    'pet-test-off': () => {
+      if (!petTesting || !dialog.open || !$('#pet-test-counts', dialog)) return;
+      setPetTesting(false);
+      dialog.close();
+      renderRoute('cat');
+      main.focus({ preventScroll: true });
+    },
+    'pet-test-add': kind => {
+      if (!petTesting || !dialog.open || !$('#pet-test-counts', dialog) || !testCat.addTestReward(kind)) return;
+      renderRoute('cat');
+      refreshPetTestCounts();
+    },
+    'pet-test-reset': () => {
+      if (!petTesting || !dialog.open || !$('#pet-test-counts', dialog)) return;
+      testCat.resetTest();
+      renderRoute('cat');
+      refreshPetTestCounts();
+    },
+    'pet-rename': (_, button) => modal('给小猫改名', `<form id="pet-name-form" data-pet-mode="${petTesting ? 'test' : 'regular'}">
+      <label class="form-field">小猫的名字<input name="name" type="text" required maxlength="12" value="${esc(displayedCat().sync().name)}" autofocus></label>
       <div class="button-row"><button class="button primary" type="submit">${icon('check')}保存名字</button></div></form>`, button),
-    reveal: revealPractice,
-    mark: status => { setStatus(practice.ids[practice.index], status); nextQuestion(true); },
+    reveal: () => {
+      const item = practiceItem();
+      if (practice.mode !== 'sample' && reviewChecks(item)) cat.attempt('math', `review:${item.id}`, false);
+      revealPractice();
+    },
+    'correct-review': () => {
+      const item = practiceItem();
+      if (practice.revealed && practice.mode !== 'sample' && item?.status === 'pending') {
+        setStatus(item.id, 'corrected', '已订正，可以去考试自检。');
+        nextQuestion(true);
+      }
+    },
+    'review-again': () => { setStatus(practice.ids[practice.index], 'pending', '已加入待复习'); nextQuestion(true); },
     skip: () => nextQuestion(false),
     'next-sample': () => nextQuestion(true),
     stat: status => filterOverview({ status, q: '', category: 'all' }),
@@ -1125,9 +1355,9 @@
     }
   });
   document.addEventListener('toggle', event => {
-    if (!event.target.matches('.extension-answer') || !event.target.open) return;
+    if (route !== 'extension' || !event.target.matches('.extension-answer') || !event.target.open) return;
     const item = extension?.questions[event.target.closest('[data-extension-question]').dataset.extensionQuestion];
-    if (item) item.peeked = true;
+    if (item) { item.peeked = true; cat.attempt('math', item.rewardId, false); }
   }, true);
   document.addEventListener('change', event => {
     const control = event.target;
@@ -1158,15 +1388,20 @@
     node.hidden = false;
   }
 
+  function renderMathExamResult(index) {
+    renderRoute('assessment');
+    $(`[data-extension-question="${index}"] [role="status"]`)?.focus({ preventScroll: true });
+  }
+
   function mergeLearning(current, incoming) {
-    const priority = { pending: 0, verify: 1, mastered: 2 };
+    const priority = { pending: 0, corrected: 1, mastered: 2 };
     const result = { ...current };
     for (const [id, state] of Object.entries(incoming)) {
       const previous = result[id];
       if (!previous) { result[id] = state; continue; }
       const rank = status => priority[status] ?? 0;
-      if (rank(state.status) > rank(previous.status)) result[id] = state;
-      else if (rank(state.status) === rank(previous.status) && state.note && !previous.note) result[id] = { ...previous, note: state.note };
+      const progress = rank(state.status) > rank(previous.status) || assessment.passCount(state) > assessment.passCount(previous) ? state : previous;
+      result[id] = { ...progress, note: previous.note || state.note };
     }
     return result;
   }
@@ -1181,14 +1416,29 @@
     if (form.matches('.extension-work')) {
       event.preventDefault();
       const context = answerContext(form);
-      if (context && updateAnswer(form, context, true) === 'correct' && form.matches('.review-work')) revealPractice();
+      if (!context) return;
+      const result = updateAnswer(form, context, true);
+      if (route === 'assessment' && ['correct', 'incorrect'].includes(result)) {
+        const { attempt, index } = context;
+        const id = attempt.source.id;
+        const before = learning[id];
+        const next = assessment.record(before, result === 'correct' && before && before.status !== 'pending');
+        if (next.passes) saveLearning({ ...learning, [id]: { ...next, note: before?.note ?? '', lastVariant: attempt.rewardId } });
+        else setStatus(id, 'pending');
+        attempt.outcome = next.passes;
+        renderMathExamResult(index);
+      } else if (result === 'correct' && form.matches('.review-work')) revealPractice();
       return;
     }
     if (form.id === 'pet-name-form') {
       event.preventDefault();
+      if (form.dataset.petMode !== (petTesting ? 'test' : 'regular')) {
+        dialog.close();
+        return;
+      }
       const input = form.elements.name;
       if (!input.value.trim()) { input.value = ''; input.reportValidity(); return; }
-      cat.rename(input.value);
+      displayedCat().rename(input.value);
       dialog.close();
       renderRoute('cat');
       $('[data-action="pet-rename"]').focus({ preventScroll: true });
@@ -1238,7 +1488,13 @@
   window.addEventListener('focus', refreshCatDay);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshCatDay(); });
   window.addEventListener('storage', event => {
-    if (route === 'cat' && (event.key === petKey || event.key === null)) renderRoute('cat');
+    const modeChanged = event.key === petTestModeKey || event.key === null;
+    if (modeChanged) {
+      petTesting = event.newValue === '1';
+      if (!petTesting && dialog.open && $('#pet-test-counts', dialog)) dialog.close();
+    }
+    if (route === 'cat' && (modeChanged || event.key === petKey || (petTesting && event.key === petTestKey))) renderRoute('cat');
+    if (petTesting && (modeChanged || event.key === petTestKey)) refreshPetTestCounts();
   });
   main.addEventListener('error', event => {
     const image = event.target;
@@ -1254,7 +1510,15 @@
     image.hidden = true;
     image.nextElementSibling.removeAttribute('hidden');
   }, true);
-  const initial = location.hash.slice(1);
+  const entry = new URL(location.href);
+  const testMode = entry.searchParams.get('pet-test');
+  const initial = entry.hash.slice(1);
+  if (initial === 'cat' && (testMode === '1' || testMode === '0')) {
+    setPetTesting(testMode === '1');
+    entry.searchParams.delete('pet-test');
+    try { history.replaceState(history.state, '', entry); } catch {}
+  }
   renderRoute(owns(routes, initial) ? initial : 'overview');
+  if (initial === 'cat' && testMode === '1') modal('小猫测试工具', window.NotebookCat.testView(testCat.sync()), main);
   scheduleCatDay();
 })();

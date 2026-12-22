@@ -1,0 +1,20 @@
+英语示范音 · 来源与生成方式
+
+这些 MP3 使用 Kokoro-82M v1.0 在本机生成，不是教材配套音频、考试原音或真人录音。
+英式使用 bf_emma（en-GB）；美式使用 af_heart（en-US）。按单词读，语速为正常速度的 0.94 倍。
+词卡、录入试听及听音练习优先播放站内示范音。同一个词两种口音各有独立文件，
+不支持的词仍可用设备系统朗读，不向外部语音服务提交错题或单词。
+
+模型及语音来源：Kokoro-82M（Apache-2.0），以及其 ONNX 转换版。
+模型卡：https://huggingface.co/hexgrad/Kokoro-82M
+ONNX：https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
+来源说明保留在上述模型卡，模型权重和语音向量不随网页发布。
+
+输入文件（SHA-256，供重新生成时校验）：
+  onnx/model_quantized.onnx  fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478
+  voices/af_heart.bin        d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b
+  voices/bf_emma.bin         669fe0647f9dd04fcab92f1439a40eeb4c8b4ab1f82e4996fe3d918ce4a63b73
+
+在隔离的 Python 3.12 环境安装 kokoro-onnx==0.5.0、lameenc==1.8.1；使用上述 ONNX 和两个 .bin：
+  python tools/generate-english-audio.py /path/to/model_quantized.onnx /path/to/voices
+词表在 tools/english-audio-words.txt，仅包含通用、公开的常用词，不使用本机错题记录。
