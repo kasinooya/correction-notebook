@@ -1,0 +1,45 @@
+汉字卡开源数据与授权 / Character-card data and licenses
+
+拼音：mozillazg/pinyin-data 的 pinyin.txt，MIT（pinyin-LICENSE.txt）。
+https://github.com/mozillazg/pinyin-data
+
+部首：Unicode 17.0.0 的 Unihan kRSUnicode 与 CJKRadicals，见 Unicode-LICENSE.txt。
+https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip
+https://www.unicode.org/Public/17.0.0/ucd/CJKRadicals.txt
+
+笔顺矢量：AnimCJK (FM&SH) graphicsZhHans.txt，源自 Arphic 与 Make Me a Hanzi。
+取其中 8491 个汉字（包括生僻字，排除标点、符号和部首形式），按 Unicode 字块拆分，仅保留笔画路径和中线。
+修改后的 strokes-*.generated.js 整体按 Arphic Public License 自由提供，见 ARPHICPL.TXT。
+https://github.com/parsimonhi/animCJK
+https://github.com/skishore/makemeahanzi
+
+中文用法：浅显的中文释义、例句和对应例词由本站编写或挑选，见 child-glosses.json（「部」pǒu 的用例见《左传·襄公二十四年》及杜预注）。
+没有编写释义时，可从 usage-words.txt 的儿童日常词语中补充同读音例词；没有可用内容就留为「暂未收录」，不显示英译。
+例词拼音匹配 CC-CEDICT 完整词条，并核对例词中的目标读音；个别指定词组的拼音见 example-pinyin.json。界面按音节分开标注，不显示语流中的变调。
+meanings-*.generated.js 中的词语拼音改编自 MDBG 与 CC-CEDICT 贡献者的 CC-CEDICT（原 CEDICT: Copyright (C) 1997, 1998 Paul Andrew Denisowski）。
+改动：按词语匹配读音、换成带声调拼音并按字分块；不提取 CC-CEDICT 的英文释义。CC-CEDICT 派生部分沿用 CC BY-SA 4.0。
+https://www.mdbg.net/chinese/dictionary?page=cc-cedict
+https://cc-cedict.org/wiki/
+https://creativecommons.org/licenses/by-sa/4.0/
+
+普通话音节录音：Audio-CMN (CC BY-SA 4.0, 2015), Chen Wang, Hugo Pierre Lopez。
+选取借用的 1414 个 MP3，文件重命名为「不带调的拼音＋声调数字」，录音内容未修改。
+例词一般使用系统朗读整个词组；少数古读、罕见例词（如「部娄」）用对应的音节录音依次播放。不会用默认单字发音代替已校准的读音。
+https://github.com/hugolpz/audio-cmn/tree/3b48e380c5eb5d23c1d3d815d52c182a812c81c8/18k-abr/syllabs
+https://creativecommons.org/licenses/by-sa/4.0/
+
+复现 / Reproduce with tools/generate-hanzi.py <sources directory> --date YYYY-MM-DD:
+  pinyin/pinyin.txt and pinyin/LICENSE from pinyin-data
+  anim/graphicsZhHans.txt and anim/ARPHICPL.TXT (licenses/APL/english/ARPHICPL.TXT) from AnimCJK
+  Unihan.zip, CJKRadicals.txt and Unicode-License.txt (https://www.unicode.org/license.txt)
+  cedict.txt: extracted CC-CEDICT legacy v1 snapshot 2026-12-20T08:26:29Z, MDBG
+  audio-repo/18k-abr/syllabs from Audio-CMN commit 3b48e380c5eb5d23c1d3d815d52c182a812c81c8
+
+源文件校验 / Input SHA-256:
+  pinyin.txt 5242bb4fb1efe352a9eeda8276c00cb6a503560f2c4a579382e9e2691e9846dc
+  Unihan.zip f7a48b2b545acfaa77b2d607ae28747404ce02baefee16396c5d2d7a8ef34b5e
+  CJKRadicals.txt 826f83be25cd18fb8a5015a514704504e1982e840ea14d058bf583e1cc620c83
+  graphicsZhHans.txt bb8fb4e896b3148fd90d459febb8e86b0973925667e96de0d914b47989853656
+  cedict.txt c76b542996d67876a86f8632346db8f2841d2463b605cf8870fc4f8fbe9595c5
+
+不抓取搜索结果或商业字典页面；字卡按以上数据在本机渲染，不上传录入字词。

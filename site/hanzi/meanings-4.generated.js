@@ -1,0 +1,31 @@
+/* Original Chinese glosses and sentences, with word pinyin adapted from CC-CEDICT (CC BY-SA 4.0); see SOURCES.txt. */
+window.NOTEBOOK_HANZI_MEANINGS ??= {};
+window.NOTEBOOK_HANZI_MEANINGS["4"] = {
+"三":{"san1":{"words":[{"word":"三角形","pinyin":"sān jiǎo xíng"}]}},
+"上":{"shang4":{"words":[{"word":"上课","pinyin":"shàng kè"},{"word":"上下","pinyin":"shàng xià"}]}},
+"下":{"xia4":{"words":[{"word":"下课","pinyin":"xià kè"},{"word":"下雨","pinyin":"xià yǔ"},{"word":"上下","pinyin":"shàng xià"}]}},
+"业":{"ye4":{"words":[{"word":"作业","pinyin":"zuò yè"}]}},
+"中":{"zhong1":{"meaning":"在两边之间，或在里面。","words":[{"word":"中间","pinyin":"zhōng jiān"},{"word":"中午","pinyin":"zhōng wǔ"},{"word":"心中","pinyin":"xīn zhōng"}]},"zhong4":{"meaning":"碰到了目标，或被选上。","words":[{"word":"打中","pinyin":"dǎ zhòng"},{"word":"中奖","pinyin":"zhòng jiǎng"}]}},
+"为":{"wei2":{"meaning":"做、当作，或表示变成。","words":[{"word":"行为","pinyin":"xíng wéi"},{"word":"成为","pinyin":"chéng wéi"},{"word":"以为","pinyin":"yǐ wéi"}]},"wei4":{"meaning":"表示原因、目的或对象。","words":[{"word":"因为","pinyin":"yīn wèi"},{"word":"为了","pinyin":"wèi le"},{"word":"为你","pinyin":"wèi nǐ"}]}},
+"么":{"me5":{"meaning":"用在「什么」「怎么」等词的后面。","words":[{"word":"什么","pinyin":"shén me"},{"word":"怎么","pinyin":"zěn me"}],"say":"这是什么"}},
+"乌":{"wu1":{"words":[{"word":"乌云","pinyin":"wū yún"},{"word":"乌龟","pinyin":"wū guī"}]}},
+"乐":{"le4":{"meaning":"高兴、开心。","words":[{"word":"快乐","pinyin":"kuài lè"},{"word":"欢乐","pinyin":"huān lè"},{"word":"乐园","pinyin":"lè yuán"}]},"yue4":{"meaning":"音乐，或演奏音乐用的器物。","words":[{"word":"音乐","pinyin":"yīn yuè"},{"word":"乐器","pinyin":"yuè qì"},{"word":"乐曲","pinyin":"yuè qǔ"}]}},
+"乘":{"cheng2":{"meaning":"搭乘交通工具，或做乘法。","words":[{"word":"乘车","pinyin":"chéng chē"},{"word":"乘法","pinyin":"chéng fǎ"}]},"sheng4":{"meaning":"古时用来数车，也可指四匹马拉的一辆车。","words":[{"word":"千乘之国","pinyin":"qiān shèng zhī guó"}],"rare":true}},
+"习":{"xi2":{"words":[{"word":"学习","pinyin":"xué xí"},{"word":"练习","pinyin":"liàn xí"}]}},
+"乡":{"xiang1":{"words":[{"word":"乡村","pinyin":"xiāng cūn"}]}},
+"书":{"shu1":{"meaning":"写着文字、画着图的书本；也可指写、记下来。","words":[{"word":"书包","pinyin":"shū bāo"},{"word":"图书","pinyin":"tú shū"},{"word":"读书","pinyin":"dú shū"}],"sentences":["我把书放进书包里。"]}},
+"了":{"le5":{"meaning":"表示动作做完，或情况变了。","words":[{"word":"吃完了","pinyin":"chī wán le"},{"word":"下雨了","pinyin":"xià yǔ le"}],"say":"下雨了"},"liao3":{"meaning":"明白，或结束、办完。","words":[{"word":"了解","pinyin":"liǎo jiě"},{"word":"了不起","pinyin":"liǎo bu qǐ"},{"word":"了结","pinyin":"liǎo jié"}]}},
+"云":{"yun2":{"meaning":"飘在空中、由许多小水滴或小冰晶聚成的一团。","words":[{"word":"白云","pinyin":"bái yún"},{"word":"乌云","pinyin":"wū yún"},{"word":"云朵","pinyin":"yún duǒ"}],"sentences":["一朵白云慢慢飘过山顶。"]}},
+"交":{"jiao1":{"words":[{"word":"公交车","pinyin":"gōng jiāo chē"}]}},
+"亮":{"liang4":{"words":[{"word":"明亮","pinyin":"míng liàng"}]}},
+"人":{"ren2":{"words":[{"word":"家人","pinyin":"jiā rén"},{"word":"人行道","pinyin":"rén xíng dào"}]}},
+"今":{"jin1":{"words":[{"word":"今天","pinyin":"jīn tiān"}]}},
+"仔":{"zi3":{"words":[{"word":"仔细","pinyin":"zǐ xì"}]}},
+"们":{"men5":{"meaning":"放在人称或称呼后，表示不止一个人。","words":[{"word":"我们","pinyin":"wǒ men"},{"word":"同学们","pinyin":"tóng xué men"}],"say":"同学们"}},
+"会":{"hui4":{"meaning":"懂得怎么做；也能指许多人聚在一起。","words":[{"word":"会写字","pinyin":"huì xiě zì"},{"word":"开会","pinyin":"kāi huì"}]},"kuai4":{"meaning":"用于和记账、核算有关的词。","words":[{"word":"会计","pinyin":"kuài jì"}]}},
+"伞":{"san3":{"words":[{"word":"雨伞","pinyin":"yǔ sǎn"}]}},
+"传":{"chuan2":{"meaning":"把东西、消息或本领交给别人。","words":[{"word":"传话","pinyin":"chuán huà"},{"word":"传球","pinyin":"chuán qiú"}]},"zhuan4":{"meaning":"记述一个人的故事或经历。","words":[{"word":"传记","pinyin":"zhuàn jì"},{"word":"人物传","pinyin":"rén wù zhuàn"}]}},
+"伤":{"shang1":{"words":[{"word":"伤心","pinyin":"shāng xīn"}]}},
+"作":{"zuo4":{"words":[{"word":"作业","pinyin":"zuò yè"}]}},
+"便":{"bian4":{"meaning":"方便、容易；也可表示就。","words":[{"word":"方便","pinyin":"fāng biàn"},{"word":"便利","pinyin":"biàn lì"}]},"pian2":{"meaning":"用在「便宜」里，表示花的钱少。","words":[{"word":"便宜","pinyin":"pián yi"}]}}
+};
