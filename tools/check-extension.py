@@ -76,7 +76,7 @@ def check_review(browser, url):
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(url + '#backup')
-        materials = page.locator('.version-materials')
+        materials = page.locator('.version-list > div').filter(has=page.locator('input[data-key="2026-12-18"]')).locator('.version-materials')
         materials.locator('summary').click()
         review_ids = page.evaluate('NOTEBOOK_DATA.versions[0].records.map(record => record.id)')
         expect(materials.get_by_role('link')).to_have_count(len(review_ids))
@@ -740,6 +740,54 @@ def check_cat_art(browser, url):
         expect(page.get_by_role('group', name='成长经验测试工具')).to_have_count(0)
 
 
+def check_park17_assets_and_versions(browser, url):
+    key = 'little-math-notebook.school.v2'
+    states = {
+        'park6-b1-1': {'status': 'mastered', 'note': '本机笔记'},
+        'park16-a8-4': {'status': 'verify', 'note': '保留我'},
+    }
+    with browser.new_context(viewport={'width': 1024, 'height': 1366}) as context:
+        page = context.new_page()
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.goto(url)
+        page.evaluate('''([key, states]) => {
+            localStorage.clear();
+            localStorage.setItem(key + '.learning', JSON.stringify({app: 'little-math-notebook-learning', version: 1, states}));
+        }''', [key, states])
+        page.reload()
+        page.goto(url + '#backup')
+        expect(page.locator('.version-item')).to_have_count(2)
+        expect(page.locator('.version-copy strong')).to_have_text(['2026 年 12 月 22 日版本', '2026 年 12 月 18 日版本'])
+        expect(page.get_by_text('当前生效：2026 年 12 月 18 日版本 · 59 道', exact=False)).to_be_visible()
+        expect(page.locator('input[name="notebook-version"][data-key="2026-12-08"]')).to_have_count(0)
+
+        page.locator('input[name="notebook-version"][data-key="2026-12-22"]').check()
+        dialog = page.get_by_role('dialog', name='切换版本并融合数据？')
+        expect(dialog).to_contain_text('本机已保存 2 条学习记录')
+        dialog.get_by_role('button', name='取消').click()
+        expect(page.locator('input[name="notebook-version"][data-key="2026-12-18"]')).to_be_checked()
+        assert page.evaluate("key => JSON.parse(localStorage.getItem(key + '.learning')).states", key) == states
+
+        page.locator('input[name="notebook-version"][data-key="2026-12-22"]').check()
+        page.get_by_role('dialog', name='切换版本并融合数据？').get_by_role('button', name='融合并切换').click()
+        expect(page.get_by_text('当前生效：2026 年 12 月 22 日版本 · 64 道', exact=False)).to_be_visible()
+        assert page.evaluate("key => JSON.parse(localStorage.getItem(key + '.learning')).states", key) == states
+
+        page.goto(url + '#overview')
+        page.get_by_role('searchbox', name='搜索错题').fill('数学乐园（17）')
+        rows = page.locator('[data-record]')
+        expect(rows).to_have_count(5)
+        for record_id in ['park17-a1-1-1', 'park17-a2-3-max', 'park17-a2-3-min', 'park17-a5-7', 'park17-b2-2']:
+            row = page.locator(f'[data-record="{record_id}"]')
+            row.locator(':scope > summary').click()
+            image = row.locator('.paper-image')
+            expect(image).to_be_visible()
+            assert image.evaluate('async image => { await image.decode(); return image.naturalWidth; }') > 0
+            expect(row.get_by_role('button', name='重做这题')).to_be_visible()
+        assert not errors, errors
+
+
 if __name__ == '__main__':
     parser = ArgumentParser()
     parser.add_argument('--webkit', action='store_true', help='also test Playwright WebKit')
@@ -747,6 +795,7 @@ if __name__ == '__main__':
     with serve() as url, sync_playwright() as playwright:
         with playwright.chromium.launch(channel='chrome') as browser:
             check_review(browser, url)
+            check_park17_assets_and_versions(browser, url)
             check(browser, url)
             check_extension_layout(browser, url)
             check_extension_scope(browser, url)
@@ -760,6 +809,7 @@ if __name__ == '__main__':
         if args.webkit:
             with playwright.webkit.launch() as browser:
                 check_review(browser, url)
+                check_park17_assets_and_versions(browser, url)
                 check(browser, url)
                 check_extension_layout(browser, url)
                 check_extension_scope(browser, url)

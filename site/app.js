@@ -197,7 +197,9 @@
   const learningSeed = window.NOTEBOOK_LEARNING ?? { app: 'little-math-notebook-learning', version: 1, states: {} };
   const local = data.edition === 'local';
   const key = `little-math-notebook.${data.edition || 'demo'}.v2`;
-  const activeVersionKey = `${key}.activeVersion`;
+  // A separate key makes the first multi-version load start on the configured
+  // stable snapshot instead of inheriting an older single-version selection.
+  const activeVersionKey = `${key}.versionSelection`;
   const learningKey = `${key}.learning`;
   const petKey = `${key}.cat`;
   const main = document.getElementById('main-content');
@@ -286,6 +288,7 @@
   const versions = parseVersions();
   const versionById = new Map(versions.map(version => [version.id, version]));
   const latestVersionId = versions.length ? versions[versions.length - 1].id : 'default';
+  const defaultVersionId = versionById.has(data.defaultVersion) ? data.defaultVersion : latestVersionId;
 
   function validateStates(states) {
     const result = {};
@@ -304,7 +307,7 @@
       const saved = localStorage.getItem(activeVersionKey);
       if (versionById.has(saved)) return saved;
     } catch {}
-    return latestVersionId;
+    return defaultVersionId;
   }
 
   function loadLearning() {
@@ -527,13 +530,64 @@
     </label>${materials}</div>`;
   }
 
+  function versionSwitchSummary(target) {
+    const current = versionById.get(activeVersion);
+    const currentIds = new Set((current?.records ?? []).map(item => item.id));
+    const targetIds = new Set(target.records.map(item => item.id));
+    const states = Object.entries(learning);
+    const newQuestions = target.records.filter(item => !currentIds.has(item.id));
+    return {
+      current,
+      target,
+      stateCount: states.length,
+      matchedStates: states.filter(([id]) => targetIds.has(id)).length,
+      keptStates: states.filter(([id]) => !targetIds.has(id)).length,
+      newQuestions: newQuestions.length,
+      newQuestionsWithProgress: newQuestions.filter(item => learning[item.id]).length,
+      hiddenQuestions: (current?.records ?? []).filter(item => !targetIds.has(item.id)).length,
+    };
+  }
+
+  function openVersionSwitchDialog(targetId) {
+    const target = versionById.get(targetId);
+    if (!target || target.id === activeVersion) return;
+    pendingVersion = target.id;
+    renderRoute('backup');
+    const summary = versionSwitchSummary(target);
+    const notes = summary.stateCount
+      ? [`本机已保存 ${summary.stateCount} 条学习记录：其中 ${summary.matchedStates} 条能对应目标版本，将按题目 ID 融合；${summary.keptStates ? `${summary.keptStates} 条不在目标版本里，仍保留在本机，不会删除。` : '没有记录会被删除。'}`]
+      : ['本机暂无学习记录。切换后仍按题目 ID 融合已有进度，不会清空学习数据。'];
+    if (summary.newQuestions) {
+      notes.push(summary.newQuestionsWithProgress
+        ? `目标版本比当前多 ${summary.newQuestions} 道题，其中 ${summary.newQuestionsWithProgress} 道已有本机进度，会一并带入。`
+        : `目标版本比当前多 ${summary.newQuestions} 道题，新题先显示为待复习。`);
+    }
+    if (summary.hiddenQuestions) notes.push(`当前版本有 ${summary.hiddenQuestions} 道题不在目标版本中，切换后暂不显示；它们的进度仍保留在本机。`);
+    modal('切换版本并融合数据？', `<p class="explain">从「${esc(summary.current?.label ?? '当前版本')}」切换到「${esc(target.label)}」，需要先把本机学习数据与目标版本融合。</p>
+      <ul class="topic-steps">${notes.map(note => `<li>${esc(note)}</li>`).join('')}</ul>
+      <p class="form-note">同题会保留待复习、已掌握、待核对状态和笔记。融合不会删除本机任何学习记录。</p>
+      <div class="button-row"><button type="button" class="button" data-action="close" autofocus>取消</button>
+      <button type="button" class="button primary" id="confirm-version-switch">${icon('check')}融合并切换</button></div>`, $(`.version-item input[data-key="${target.id}"]`));
+    $('#confirm-version-switch', dialog).addEventListener('click', () => {
+      const next = validateStates(learning);
+      const count = Object.keys(next).length;
+      learning = next;
+      saveActiveVersion(target.id, count ? `已融合 ${count} 条本机学习记录，切换到「${target.label}」` : `已切换到「${target.label}」`);
+      practice = null;
+      extension = null;
+      extensionChoices = defaultExtensionChoices();
+      choosingExtension = true;
+      dialog.close();
+      renderRoute('backup');
+    }, { once: true });
+  }
+
   function backup() {
     const active = versionById.get(activeVersion);
     return pageHeading('数据备份', '错题数据按版本管理；学习状态单独保存，切换版本不会改动已学会的记录。', 'box') + `<div class="panel">
-      <h2>错题数据版本</h2><p>每个版本包含错题内容、知识考点和已收录的题图素材。勾选版本后点击「生效」，重练会使用对应版本的题目和素材。</p>
-      <div class="version-list">${versions.map(versionRow).join('')}</div>
-      <div class="button-row"><button class="button primary" data-action="apply-version"${pendingVersion === activeVersion ? ' disabled' : ''}>${icon('check')}生效</button></div>
-      <p class="backup-note">当前生效：${active ? `${esc(active.label)} · ${active.records.length} 道` : '无'}。错题版本本身不会被浏览器修改。</p>
+      <h2>错题数据版本</h2><p>每个版本保留截至当天的累计错题、知识考点和题图素材。点选其他版本时，会先说明并融合本机学习记录，再切换生效。</p>
+      <div class="version-list">${[...versions].reverse().map(versionRow).join('')}</div>
+      <p class="backup-note">当前生效：${active ? `${esc(active.label)} · ${active.records.length} 道` : '无'}。本机学习记录单独保存；切换版本不会删除原有进度。</p>
     </div><div class="panel">
       <h2>本地学习数据</h2><p>单独记录每道题「待复习 / 已掌握 / 待核对」。已学会的状态会一直保留；切换版本时只更新错题数据，不改动这里。</p>
       <div class="button-row"><button class="button primary" data-action="export-learning">${icon('download')}导出学习数据 JSON</button></div>
@@ -1053,17 +1107,7 @@
       renderList();
       document.querySelectorAll('#record-list .record > summary')[index]?.focus({ preventScroll: true });
     },
-    'export-learning': exportLearning,
-    'apply-version': () => {
-      const version = versionById.get(pendingVersion);
-      if (!version || version.id === activeVersion) return;
-      saveActiveVersion(version.id, `已切换到「${version.label}」`);
-      practice = null;
-      extension = null;
-      extensionChoices = defaultExtensionChoices();
-      choosingExtension = true;
-      renderRoute('backup');
-    }
+    'export-learning': exportLearning
   };
 
   document.addEventListener('click', event => {
@@ -1104,8 +1148,7 @@
     }
     if (event.target.id === 'category') { filters.category = event.target.value; filters.limit = pageSize; renderList(); }
     if (event.target.dataset.action === 'select-version') {
-      pendingVersion = event.target.dataset.key;
-      renderRoute('backup');
+      openVersionSwitchDialog(event.target.dataset.key);
     }
   });
 
@@ -1169,6 +1212,10 @@
 
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
+    if (pendingVersion !== activeVersion) {
+      pendingVersion = activeVersion;
+      if (route === 'backup') renderRoute('backup');
+    }
     if (modalTrigger?.isConnected) modalTrigger.focus({ preventScroll: true });
     dialogContent.replaceChildren();
   });

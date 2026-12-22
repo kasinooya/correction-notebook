@@ -39,18 +39,21 @@
   const recordPattern = new Map(Object.entries({
     missing: 'park6-b1-1 park6-b1-2 park7-q7-1-2 park7-q7-2-1 variant9-q1-3-4 park14-a2-11',
     [TWO_STEP_TOPIC]: 'park11-a6-3-3 park12-a6-3-3 park14-a1-1-2 park14-a1-1-3 park14-a1-2-2 park14-a1-3-3',
+    'middle-addend': 'park17-a1-1-1',
     bound: 'park9-q1-2-4 park9-q5-5',
+    'sum-bound-max': 'park17-a2-3-max', 'sum-bound-min': 'park17-a2-3-min',
     sign: 'park9-q2-2 park9-q2-8', same: 'park16-a4', 'sum-diff': 'park13-a8',
     join: 'park9-q4-1 park16-a10', part: 'park6-b2-2 park9-q4-6 park14-b2',
+    'undo-changes': 'park17-a5-7',
     difference: 'park9-q5-4 mixed1-q8-1 mixed1-q8-2', addend: 'park14-a2-7',
     either: 'park8-b3 self2-b1 variant68-q3-2', supply: 'park16-a8-4', pairs: 'variant9-q6-2', hidden: 'park11-b2', share: 'park14-b3-2',
     range: 'park6-b3-1 park6-b3-3-2 park8-q5-1 variant68-q2-1', compare: 'park8-q3-2-4 park9-q1-1-4',
     order: 'park13-a9-2 park13-a2', tens: 'park13-a3-5 park13-a3-4 park13-a3-3 park13-a3-2 park14-a2-10',
     figures: 'park9-q5-3-4 self2-a4-2 comprehensive1-c2-4', 'line-total': 'park10-b1-count park10-b1-draw',
     'line-other': 'park14-a4-4', 'line-between': 'park15-b3',
-    sequence: 'park9-q5-6 unit2-b2', symbols: 'park16-b4-1 park16-b4-2', balance: 'park8-b4'
+    sequence: 'park9-q5-6 unit2-b2', symbols: 'park16-b4-1 park16-b4-2', balance: 'park8-b4', youngest: 'park17-b2-2'
   }).flatMap(([pattern, ids]) => ids.split(' ').map(id => [id, pattern])));
-  const isTwoStep = record => record.category === 'calc' && recordPattern.get(record.id) === TWO_STEP_TOPIC;
+  const isTwoStep = record => record.category === 'calc' && [TWO_STEP_TOPIC, 'middle-addend'].includes(recordPattern.get(record.id));
 
   const number = (value, label = '我的答案') => ({ label, value });
   const text = (label, ...value) => ({ label, value });
@@ -79,6 +82,12 @@
         return inline('在方框里填上合适的数。', equation, blankAt === 3 ? '两步算得数' : '两步算式填空', `${equation}，方框里填几？`, [number(values[blankAt])],
           `${values[blankAt]}。先算 ${x}${op1}${y}＝${middle}，再算 ${middle}${op2}${z}＝${result}。`, hint);
       }
+      case 'middle-addend': {
+        const missing = b + 5, removed = 1 + n % 3, middle = a + missing, result = middle - removed;
+        const equation = `${a}＋（□）－${removed}＝${result}`;
+        return inline('在括号里填上合适的数。', equation, '两步算式填空', `${equation}，括号里填几？`, [number(missing, '括号里填几')],
+          `${missing}。${result}＋${removed}＝${middle}，${middle}－${a}＝${missing}。`, '先把减掉的数加回去，求出前面相加的小得数。');
+      }
       case 'missing': {
         const forms = [
           [`□＋${b}－1＝${sum - 1}`, a, `${sum - 1}＋1－${b}＝${a}`],
@@ -95,12 +104,31 @@
       }
       case 'bound':
         return inline(`方框里可填 0 到 ${a}。最大和最小各能填几？`, `${a}－□＜${b}`, '找最大和最小', `使 ${a}－□＜${b}，方框里可以填 0 到 ${a} 的整数，最大能填几？最小能填几？`, [number(a, '最大填'), number(lower + 1, '最小填')], `最大 ${a}，最小 ${lower + 1}。`, `填 ${lower} 时得数刚好是 ${b}，要更小就得多减 1。`);
+      case 'sum-bound-max':
+      case 'sum-bound-min': {
+        const max = b + a % 4, limit = a + max + 1;
+        const largest = id === 'sum-bound-max', label = largest ? '最大填' : '最小填';
+        const equation = `${a}＋（　）＜${limit}`, value = largest ? max : 0;
+        return inline('在答案括号中填一个数。', [equation, `括号里${label}（□）。`], `找${largest ? '最大' : '最小'}`,
+          `${equation}，括号里${label}几？`, [number(value, `${label}几`)], `${label} ${value}。`,
+          largest ? `填 ${max + 1} 时刚好等于 ${limit}，要比它小，就少填 1。` : `从 0 试起：${a}＋0＜${limit}。`);
+      }
       case 'same': {
         const equation = `${a}＋${b}＝${a - 1}＋□`;
         return inline('两边的和相同，方框里填几？', equation, '一样的和', `${equation}。方框里填几？`, [number(b + 1)], `${b + 1}。两边的和都是 ${sum}。`, '第一个数少了 1，第二个数就要多 1，和才不变。');
       }
       case 'sum-diff':
         return inline('分别算出这两个数的和与差。', [`${a}＋${b}＝□`, `${a}－${b}＝□`], '算和与差', `比一比 ${a} 和 ${b}。它们的和与差分别是多少？`, [number(sum, '和'), number(lower, '差')], `和是 ${sum}，差是 ${lower}。`, '求和用加法；求差时用大数减小数。');
+      case 'undo-changes': {
+        const arrived = b + 2, left = 1 + n % 3, now = a + arrived - left;
+        const [where, animal, unit] = n % 2 ? ['小河里', '鸭子', '只'] : ['池塘里', '鱼', '条'];
+        const story = `${where}先游来了 ${arrived} ${unit}${animal}，又游走了 ${left} ${unit}，现在有 ${now} ${unit}。`;
+        const ask = `${where}原来有几${unit}${animal}？请写出算式。`;
+        const check = { ...quantity(a, unit, `${now}+${left}-${arrived}`, `${now}-(${arrived}-${left})`,
+          `${now}-${arrived}+${left}`, `${now + left}-${arrived}`, `${now}-${arrived - left}`), label: '我的算式', equationOnly: true };
+        return inline(ask, story, '倒着推算原来的数量', `${story}${ask}`, [check],
+          `${now}＋${left}－${arrived}＝${a}（${unit}）。`, '倒着想：先加回离开的，再减去后来到的。');
+      }
       case 'join': {
         if (source?.id === 'park16-a10') {
           return pictured('objects', { type: 'depart', a, b, theme: 'bird', caption: [`第一次飞走 ${a} 只小鸟，第二次飞走 ${b} 只小鸟`] },
@@ -208,6 +236,15 @@
         const [next] = sequence.splice(-1);
         const hint = step === 1 ? '每次多 1。' : step === 2 ? '每次少 2。' : '依次多 1、2、3，接下来多 4。';
         return inline('找规律，在方框里填上合适的数。', `${sequence.join('、')}、□`, '找出数列规律', `继续填一个数：${sequence.join('、')}、□。`, [number(next)], `${next}。`, hint);
+      }
+      case 'youngest': {
+        const names = n % 2 ? ['天天', '安安', '果果'] : ['小禾', '小雨', '小满'];
+        const [youngest, first, second] = [0, 1, 2].map(i => names[(i + n) % 3]);
+        const clues = [`${first}比${youngest}大 ${2 + Math.floor(n / 6)} 岁。`, `${second}比${youngest}大 1 岁。`];
+        if (n % 2) clues.reverse();
+        const ask = '谁的年龄最小？请写全名字。';
+        return inline(ask, clues, '找年龄最小的人', `${clues.join('')}${ask}`, [text('年龄最小的是', youngest)],
+          `${youngest}。`, '找出两句话里都被说成更小的那个人。');
       }
       case 'symbols': {
         const shape = n % 2 ? ['★', '◇'] : ['●', '△'];
