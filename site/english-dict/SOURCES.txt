@@ -1,0 +1,32 @@
+英语词卡 · 词典数据来源与授权
+
+1. 中文释义、词性、词形变化：ECDICT 的 ecdict.csv（项目 MIT 授权，见 ECDICT-LICENSE.txt）。
+   上游：https://github.com/skywind3000/ECDICT
+   固定版本：9c46923fb81a2eb6c264a3a1689562ea7bc56b6a
+   原始 CSV 的 SHA-256：d1ecbdf9ee2b920afb6f430ca6b6bb9f559588cf0dff86e04bd255f9390843cc
+
+2. 美式音标：ipa-dict 的 data/en_US.txt，源自 cmudict-ipa 及 CMU Pronouncing Dictionary。
+   上游：https://github.com/open-dict-data/ipa-dict
+   固定版本：44accfb5b0c4c7c146e666c9c7161a5b66e61720
+   原始 TXT 的 SHA-256：2af6f154a5c363275f052d1f85acedef38ed185ca9745aa4314be77f6b70de67
+   许可：ipa-dict-LICENSE.txt、cmudict-ipa-LICENSE.txt、cmudict-LICENSE.txt。
+
+3. 英式音标：Britfone 的 britfone.main.3.0.1.csv（标准南部英式，MIT）。
+   上游：https://github.com/JoseLlarena/Britfone
+   固定版本：1062be14adc96c358f2087ac5449d72130c7a6f4
+   原始 CSV 的 SHA-256：59f197e98520856d1cc88e380beb54e4314d8712efc4d588b6778819c502d920
+   许可：Britfone-LICENSE.txt、cmudict-LICENSE.txt。
+
+站点整理：tools/generate-english-dict.py 按词频选择 30,000 条，保留常用中文义项、
+去掉部分专业释义，少量入门词使用本站的简明解释。每种口音只显示一个常见读法，
+部分词仅有一种口音的音标，不用另一口音的音标填补。
+点音标时优先播放本站生成的同口音示范音（见 ../english-audio/SOURCES.txt），不是词典录音。
+未覆盖的词用设备对应地区（en-GB 或 en-US）的本地语音，不用另一口音代读。
+错题清单和词卡优先加载同站词典分片，用相同的中文常见释义。
+
+classroom.js 的短例句、词组及中文译文由本项目编写，不取自截图中的词典。
+打开词卡后若本地缺少例句或词组，只向 Free Dictionary API（https://freedictionaryapi.com/）
+发送当前打开的英文单词。清单、录入和练习不进行在线查词。
+在线补充取自英文 Wiktionary，CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/），
+保留词条来源链接，只展示筛选过的内容；例如不展示引用段落，不自行翻译或编造缺失义项。
+在线内容未经逐条审阅，建议家长陪同；不能保证所有词都有例句、词组、变形或口音标注。

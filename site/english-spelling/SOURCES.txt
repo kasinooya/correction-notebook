@@ -1,0 +1,10 @@
+英语错题录入 · 拼写词表
+
+主词表：SCOWL 2020.12.07，采用 english / american / british 的普通词表（等级不高于 60），
+仅保留网站支持的 1–24 个小写英文字母。许可及上游作者见 SCOWL-Copyright.txt。
+上游：https://wordlist.aspell.net/
+归档：https://deb.debian.org/debian/pool/main/s/scowl/scowl_2020.12.07.orig.tar.gz
+SHA-256：5587667caa20c4891390c2d42dbb4d5c4c3f41bee77af1457ece3ba23fb859cc
+
+补入站内示范音使用的公开常用词表及少量常用拼法。拼写数据不是释义词典，也不依赖音频覆盖。
+生成命令：python3 tools/generate-english-spelling.py /path/to/scowl-2020.12.07
