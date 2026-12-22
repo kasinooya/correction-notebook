@@ -3,7 +3,6 @@
 
   const MIN_MOOD = 50;
   const MAX_MOOD = 100;
-  const WAKE_MOOD = 60;
   const GROW_MOOD = 80;
   const DAILY_DROP = 20;
   const CARE_COST = 10;
@@ -25,7 +24,7 @@
   const nameOf = value => typeof value === 'string' ? value.trim().slice(0, 12) || DEFAULT_NAME : DEFAULT_NAME;
   const integer = (value, fallback, min, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(value)
     ? Math.min(max, Math.max(min, value)) : fallback;
-  const wake = state => state.cared && state.mood >= WAKE_MOOD;
+  const wake = state => state.mood > MIN_MOOD;
 
   function restore(value, day) {
     if (!value || typeof value !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(value.day) || !Number.isFinite(Date.parse(value.day))) {
@@ -132,7 +131,7 @@
           <header class="pet-card-head"><span class="pet-icon pet-icon-heart">${icon('heart')}</span><div><h2 id="pet-mood-title">小猫心情</h2>
             <p>用积分换心情，陪小猫玩一会儿</p></div><strong class="pet-number">${mood}<small> / 100</small></strong></header>
           <progress class="pet-meter pet-mood-meter" value="${mood}" max="${MAX_MOOD}" aria-label="小猫心情"></progress>
-          <div class="pet-mood-labels"><span>${icon('moon')} ${WAKE_MOOD} 可以互动</span><span>${icon('spark')} ${GROW_MOOD} 开始成长</span></div>
+          <div class="pet-mood-labels"><span>${icon('moon')} 高于 ${MIN_MOOD} 可以互动</span><span>${icon('spark')} ${GROW_MOOD} 开始成长</span></div>
           <button class="button pet-care" data-action="pet-care"${missing || mood === MAX_MOOD ? ' disabled' : ''}>
             ${icon('heart')} ${mood === MAX_MOOD ? '心情满满啦' : '换好心情'} <span>${CARE_COST} 积分 · +${CARE_GAIN} 心情</span></button>
           <p class="pet-caption">${mood === MAX_MOOD ? '今天的好心情已经装满了。' : missing ? `还差 ${missing} 积分就能换一次。` : awake ? '让小猫的心情再好一点吧！' : '今天还没叫醒小猫，试试换一次吧。'}</p>
@@ -151,7 +150,7 @@
           <strong class="pet-number">${xp}<small> 经验</small></strong></header>
         <ol class="pet-stages">${stages.map((stage, i) => `<li${i === level ? ' aria-current="step"' : ''} class="${i <= level ? 'reached' : ''}"><span class="pet-stage-icon">${icon(stage.icon)}</span><strong>${stage.name}</strong><small>Lv.${i + 1}${i === level ? ' · 当前' : ` · ${stage.xp} 经验`}</small></li>`).join('')}</ol>
       </section>
-      <p class="pet-daily-note">${icon('moon')} 每天小猫会先睡觉，心情 −${DAILY_DROP}，最低 ${MIN_MOOD}。同一道题每天只计一次积分。</p>
+      <p class="pet-daily-note">${icon('moon')} 每天心情 −${DAILY_DROP}，最低 ${MIN_MOOD}。降到 ${MIN_MOOD} 时，小猫才会睡觉。同一道题每天只计一次积分。</p>
     </div>`;
   }
 

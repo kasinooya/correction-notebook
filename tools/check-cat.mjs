@@ -44,12 +44,13 @@ store.rename('  新名字  ');
 
 date = '2026-12-19';
 assert.equal(sync().mood, 80);
-assert(!wake(sync()), '新的一天心情即使高于 60，也先睡觉，需兑换后醒来');
+assert(wake(sync()), '跨天后只要心情还高于 50，不换心情也醒着');
+assert(wake({ mood: 51, cared: false }), '心情 51 时可以互动');
 assert.equal(sync().earned.length, 0);
 const secondTab = createStore('cat', () => date);
 assert.equal(secondTab.sync().name, '新名字');
 assert.equal(secondTab.sync().points, 10);
-assert.equal(secondTab.care().woke, true);
+assert.equal(secondTab.care().woke, false, '已经醒着，换心情不应再次提示醒来');
 assert.equal(sync().xp, 10);
 assert(wake(sync()));
 earn(0, 1);
