@@ -8,7 +8,8 @@
   const CARE_GAIN = 10;
   const POINTS_PER_CORRECT = 2;
   const DAILY_CORRECT_LIMIT = 5;
-  const CARE_XP = 3;
+  const GROW_MOOD = 80;
+  const DAILY_XP = 3;
   const TEST_POINTS = CARE_COST;
   const TEST_XP = 5;
   const DEFAULT_NAME = '小橘子';
@@ -36,13 +37,15 @@
     return date.toISOString().slice(0, 10);
   };
   const initialState = day => ({ version: 3, name: DEFAULT_NAME, day, week: weekOf(day), xp: 0, greeted: false,
-    mood: MIN_MOOD, points: 0, earned: [], attempted: [], cared: [], weekly: [], unlocked: [] });
+    mood: MIN_MOOD, points: 0, earned: [], attempted: [], cared: [], weekly: [], unlocked: [], grownToday: false });
   const nameOf = value => typeof value === 'string' ? value.trim().slice(0, 12) || DEFAULT_NAME : DEFAULT_NAME;
   const integer = (value, fallback, min, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(value)
     ? Math.min(max, Math.max(min, value)) : fallback;
   const wake = state => state.mood > MIN_MOOD || state.greeted || state.cared.length > 0;
   const unique = (value, filter) => Array.isArray(value) ? [...new Set(value.filter(filter))] : [];
   const validId = id => typeof id === 'string' && id.length > 0 && id.length <= 160;
+  const grow = state => state.grownToday || state.mood < GROW_MOOD ? state
+    : { ...state, grownToday: true, xp: Math.min(Number.MAX_SAFE_INTEGER, state.xp + DAILY_XP) };
 
   function restore(value, day) {
     if (!value || typeof value !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(value.day) || !Number.isFinite(Date.parse(value.day))) {
@@ -63,6 +66,9 @@
       : unique(items, id => typeof id === 'string' && Object.hasOwn(legacyKinds, id)).map(id => legacyKinds[id]);
     state.cared = legacy && value.cared === true ? ['play'] : restoreKinds(value.cared);
     state.greeted = value.greeted === true;
+    // The previous rules already granted experience on each recorded care.
+    state.grownToday = typeof value.grownToday === 'boolean' ? value.grownToday
+      : legacy ? value.grown === true : state.cared.length > 0;
     const oldWeekly = restoreKinds(value.weekly);
     state.weekly = value.week === state.week ? oldWeekly : [];
     state.unlocked = [...new Set([...restoreKinds(value.unlocked), ...state.cared, ...oldWeekly])];
@@ -88,12 +94,16 @@
       }
       // Compare calendar days, not 24-hour periods, so daylight saving time is irrelevant.
       const elapsed = (Date.parse(day) - Date.parse(state.day)) / DAY_MS;
+      let next = state;
       if (elapsed > 0) {
         const week = weekOf(day);
-        save({ ...state, day, week, mood: Math.max(MIN_MOOD, state.mood - elapsed * DAILY_DROP),
-          earned: [], attempted: [], cared: [], greeted: false,
-          weekly: week === state.week ? state.weekly : [] });
+        next = { ...state, day, week, mood: Math.max(MIN_MOOD, state.mood - elapsed * DAILY_DROP),
+          earned: [], attempted: [], cared: [], greeted: false, grownToday: false,
+          weekly: week === state.week ? state.weekly : [] };
       }
+      // Check today's mood after decay. Don't award growth for days the app was not used.
+      next = grow(next);
+      if (next !== state) save(next);
       return state;
     }
 
@@ -117,11 +127,10 @@
         if (!careKinds.includes(kind) || current.points < CARE_COST || current.cared.includes(kind)) return null;
         const mood = Math.min(MAX_MOOD, current.mood + CARE_GAIN);
         const weekly = current.weekly.includes(kind) ? current.weekly : [...current.weekly, kind];
-        const bonus = weekly === current.weekly ? 0 : [0, 0, 2, 3][weekly.length];
-        const xpGain = CARE_XP + bonus;
-        save({ ...current, mood, points: current.points - CARE_COST, cared: [...current.cared, kind], weekly,
-          unlocked: [...new Set([...current.unlocked, kind])], xp: Math.min(Number.MAX_SAFE_INTEGER, current.xp + xpGain) });
-        return { moodGain: mood - current.mood, xpGain, bonus };
+        const next = grow({ ...current, mood, points: current.points - CARE_COST, cared: [...current.cared, kind], weekly,
+          unlocked: [...new Set([...current.unlocked, kind])] });
+        save(next);
+        return { moodGain: mood - current.mood, xpGain: next.xp - current.xp };
       },
       pet() { const current = sync(); if (!wake(current)) save({ ...current, greeted: true }); },
       rename(value) { save({ ...sync(), name: nameOf(value) }); },
@@ -208,7 +217,7 @@
   const testCounts = ({ points, xp }) => `积分 ${points} · 经验 ${xp}`;
 
   function view(state, { icon, esc, temporary, correctToday = state.earned.length }) {
-    const { mood, points, xp, cared, weekly, unlocked } = state;
+    const { mood, points, xp, cared, weekly, unlocked, grownToday } = state;
     const goalCount = Math.min(correctToday, DAILY_CORRECT_LIMIT);
     const missing = Math.max(0, CARE_COST - points);
     const name = esc(state.name);
@@ -256,7 +265,7 @@
           <header class="pet-card-head"><span class="pet-icon pet-icon-heart">${icon('heart')}</span><div>
             <h2 id="pet-mood-title">小猫心情</h2><p>用积分换心情，照顾小猫一会儿</p></div><strong class="pet-number">${mood}<small> / ${MAX_MOOD}</small></strong></header>
           <progress class="pet-meter pet-mood-meter" value="${mood}" max="${MAX_MOOD}" aria-label="小猫心情"></progress>
-          <div class="pet-mood-labels"><span>${icon('moon')} 最低 ${MIN_MOOD}</span><span>${icon('spark')} 照顾可加成长经验</span></div>
+          <div class="pet-mood-labels"><span>${icon('moon')} 最低 ${MIN_MOOD}</span><span>${icon('spark')} 心情到 ${GROW_MOOD} 开始成长</span></div>
           <div class="pet-care-group" role="group" aria-labelledby="pet-care-title">
             <div class="pet-care-heading"><h3 id="pet-care-title">${icon('heart')} 换好心情</h3><span>${CARE_COST} 积分 · +${CARE_GAIN} 心情</span></div>
             <div class="pet-care-options">${careKinds.map(kind => {
@@ -279,7 +288,7 @@
       </div>
       <section class="surface section pet-card pet-growth" aria-labelledby="pet-growth-title">
         <header class="pet-card-head"><span class="pet-icon sage">${icon('leaf')}</span><div><h2 id="pet-growth-title">小猫成长记</h2>
-          <p>每次照顾 +${CARE_XP} 经验，本周第 2 种额外 +2，第 3 种额外 +3。</p></div>
+          <p>心情达到 ${GROW_MOOD}，当天加 ${DAILY_XP} 经验，每天只加一次。${grownToday ? '今天已获得成长经验。' : ''}</p></div>
           <strong class="pet-number">${xp}<small> 经验</small></strong></header>
         <div class="pet-week"><strong>本周照顾 ${weekly.length} / 3</strong>${careKinds.map(kind => `<span class="tag ${weekly.includes(kind) ? 'mint' : 'slate'}">${supplies[kind].title} · ${weekly.includes(kind) ? '已完成' : '待体验'}</span>`).join('')}</div>
         <ol class="pet-stages">${stages.map((stage, i) => `<li${i === level ? ' aria-current="step"' : ''} class="${i <= level ? 'reached' : ''}"><span class="pet-stage-icon">${icon(stage.icon)}</span><strong>${stage.name}</strong><small>Lv.${i + 1}${i === level ? ' · 当前' : ` · ${stage.xp} 经验`}</small></li>`).join('')}</ol>

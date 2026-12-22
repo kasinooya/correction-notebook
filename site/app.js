@@ -1217,8 +1217,8 @@
     const outcome = displayedCat().care(kind);
     renderRoute('cat');
     if (!outcome) return;
-    const { moodGain, xpGain, bonus } = outcome;
-    toast(`${moodGain ? `心情 +${moodGain}` : '心情已满'} · 成长经验 +${xpGain}${bonus ? '（含本周奖励）' : ''}`);
+    const { moodGain, xpGain } = outcome;
+    toast(`${moodGain ? `心情 +${moodGain}` : '心情已满'}${xpGain ? ` · 成长经验 +${xpGain}` : ''}`);
     showCatCare(kind);
     $('[data-action="pet-play"]').focus({ preventScroll: true });
   }
