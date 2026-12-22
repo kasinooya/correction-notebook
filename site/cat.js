@@ -40,7 +40,7 @@
   const nameOf = value => typeof value === 'string' ? value.trim().slice(0, 12) || DEFAULT_NAME : DEFAULT_NAME;
   const integer = (value, fallback, min, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(value)
     ? Math.min(max, Math.max(min, value)) : fallback;
-  const wake = state => state.greeted || state.cared.length > 0;
+  const wake = state => state.mood > MIN_MOOD || state.greeted || state.cared.length > 0;
   const unique = (value, filter) => Array.isArray(value) ? [...new Set(value.filter(filter))] : [];
   const validId = id => typeof id === 'string' && id.length > 0 && id.length <= 160;
 

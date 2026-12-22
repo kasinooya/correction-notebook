@@ -54,11 +54,5 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory site
 
 - 推送到 GitHub 仓库的 `main` 分支后，由 `.github/workflows/pages.yml` 校验并发布 `site/` 目录到 GitHub Pages；不需要安装依赖或编译。
 - 公网地址：<https://kasinooya.github.io/correction-notebook/>。
-- 工作流会运行 `node tools/check-demo.mjs`、`node tools/check-cat.mjs`、`node tools/check-extension-bank.mjs` 和站点 JavaScript 语法检查。
+- 工作流会运行 `node tools/check-demo.mjs`、`node tools/check-cat.mjs`、`node tools/check-extension-bank.mjs`、`node tools/check-language.mjs` 和站点 JavaScript 语法检查。
 - 发布内容遵循上面的题图素材边界。
-
-## Aone Pages 发布
-
-- 使用 Aone CI 官方模板「部署Aone Pages」（`10014197`），静态目录固定为 `site/`，发布前运行 `node tools/check-demo.mjs`，不需要安装依赖或编译。
-- 发布内容遵循上面的题图素材边界。
-- 维护时先执行 `node tools/check-demo.mjs` 和 `node --check site/app.js`，再提交并推送。只有正式分支 `master` 的推送会触发此发布流水线。

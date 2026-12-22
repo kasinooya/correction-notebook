@@ -296,6 +296,32 @@ def check(browser, url):
         assert not errors, errors
 
 
+def check_extension_layout(browser, url):
+    with browser.new_context(viewport={'width': 1376, 'height': 1032}, has_touch=True) as context:
+        page = context.new_page()
+        page.goto(url + '#extension')
+        setup = page.locator('.extension-setup')
+        expect(setup).to_be_visible()
+        assert abs(setup.bounding_box()['width'] - page.locator('.main').bounding_box()['width']) < 1
+        setup.get_by_role('checkbox', name='只练手动勾选的错题').check()
+        setup.locator('input[value="park9-q4-6"]').check()
+        setup.get_by_role('button', name='生成 10 道题').click()
+        figure = page.locator('.extension-card .figure-svg').first
+        assert 520 < figure.bounding_box()['width'] <= 640
+        for width, height in [(1376, 1032), (1032, 1376), (1194, 834), (834, 1194), (700, 950), (390, 844)]:
+            page.set_viewport_size({'width': width, 'height': height})
+            assert page.evaluate('document.documentElement.scrollWidth === document.documentElement.clientWidth')
+            main = page.locator('.main').bounding_box()
+            for panel in page.locator('.extension-tools, .extension-list, .extension-card').all():
+                rect = panel.bounding_box()
+                assert abs(rect['x'] - main['x']) < 1 and abs(rect['width'] - main['width']) < 1, (width, height, rect, main)
+        page.emulate_media(media='print')
+        expect(page.locator('.extension-tools')).to_be_hidden()
+        expect(page.locator('.extension-card .extension-response').first).to_be_hidden()
+        expect(page.locator('.extension-card .answer-line').first).to_be_visible()
+        assert 0 < figure.bounding_box()['height'] <= 150
+
+
 def check_extension_scope(browser, url):
     with browser.new_context(viewport={'width': 320, 'height': 760}, is_mobile=True, has_touch=True) as context:
         page = context.new_page()
@@ -1361,7 +1387,7 @@ if __name__ == '__main__':
                     check_exam_scope_regression(browser, local_file.as_uri())
                     print(f'{name}：file:// 批量入口回归通过', flush=True)
                 if not args.assessment_only:
-                    for case in (check_review, check_park17, check, check_extension_scope, check_extension_papers,
+                    for case in (check_review, check_park17, check, check_extension_layout, check_extension_scope, check_extension_papers,
                                  check_two_step, check_illustrated_variants, check_cat, check_cat_navigation, check_cat_art,
                                  check_cat_animations, check_cat_test_mode):
                         case(browser, url)

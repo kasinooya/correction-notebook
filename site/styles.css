@@ -357,7 +357,6 @@ textarea { resize: vertical; min-height: 55px; }
 .extension-cta-copy .stat-icon { width: 42px; height: 42px; }
 .extension-cta-copy h2 { font-size: 18px; }
 .extension-cta-copy p { margin-top: 4px; color: var(--muted); }
-.extension-setup, .extension-tools, .extension-list { max-width: 880px; }
 .extension-panel-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .extension-panel-head h2 { line-height: 1.35; }
 .extension-panel-head p { color: var(--color-text-secondary); font-size: var(--text-explain); line-height: var(--line-explain); margin-top: 3px; }
@@ -417,7 +416,7 @@ textarea { resize: vertical; min-height: 55px; }
 .extension-setup .extension-setup-footer .button-row { margin-top: 0; }
 .extension-source { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; color: var(--muted); font-size: 13px; }
 .extension-source-paper, .extension-round-papers .tag { white-space: normal; overflow-wrap: anywhere; }
-.extension-list { display: grid; gap: 13px; margin-top: 13px; }
+.extension-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; margin-top: 13px; }
 .extension-card { break-inside: avoid; }
 .extension-head { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 9px; }
 .extension-head strong { overflow-wrap: anywhere; }
@@ -427,6 +426,9 @@ textarea { resize: vertical; min-height: 55px; }
 .figure-box { margin: 12px 0; background: #fff; border: 1px solid #dfe5d8; border-radius: 12px; padding: 10px; text-align: center; }
 .figure-box.is-worksheet { margin-block: 8px 10px; padding-block: 5px; border-color: #e5ebe0; }
 .figure-svg { display: block; width: 100%; max-width: 520px; height: auto; margin-inline: auto; }
+@media screen and (min-width: 651px) {
+  .extension-card .figure-svg { max-width: 640px; }
+}
 .extension-work { display: grid; gap: 10px; margin-top: 14px; color: #31553c; }
 .extension-work fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .extension-work legend { padding: 0; margin-bottom: 5px; font-weight: 700; }

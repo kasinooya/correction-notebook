@@ -77,6 +77,7 @@ const old = createStore('legacy', () => date);
 assert.equal(old.sync().name, '旧名字');
 assert.equal(old.sync().points, 29);
 assert.equal(old.sync().mood, 95);
+assert(wake(old.sync()), '线上旧存档心情高于 50 时，不必再次照顾就保持清醒');
 assert.equal(old.sync().xp, 74);
 assert.equal(old.attempt('math', 'old', true), 'duplicate');
 assert.equal(old.care('play').moodGain, 5);
@@ -84,6 +85,10 @@ assert.equal(old.sync().mood, 100);
 assert.equal(old.sync().xp, 77);
 assert.equal(old.sync().points, 19);
 assert.equal(old.care('play'), null, '有足够余分也不能重复兑换同种动作');
+const nextDay = createStore('legacy', () => '2026-12-29');
+assert.equal(nextDay.sync().mood, 90);
+assert.equal(nextDay.sync().cared.length, 0);
+assert(wake(nextDay.sync()), '跨天心情仍高于 50 时保持清醒');
 
 files.set('split', JSON.stringify({ version: 2, day: date, week: date, name: '旧钱包', xp: 45,
   points: { math: 4, chinese: 8, english: 6 }, meters: { math: 67, chinese: 90, english: 75 },
