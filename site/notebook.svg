@@ -1,11 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 394 240" fill="none">
   <title>练习本与铅笔</title>
   <defs>
+    <linearGradient id="wash" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dce8c8"/><stop offset="1" stop-color="#efe4be"/></linearGradient>
     <pattern id="paper" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M0 14V0H14" stroke="#e4e7d2" stroke-width=".9"/></pattern>
     <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#b8c99e"/></pattern>
     <clipPath id="page"><rect x="116" y="49" width="152" height="148" rx="10"/></clipPath>
   </defs>
-  <path d="M264 25c41-6 85 23 89 65 4 38-11 83-55 108-41 24-115 22-157-3-40-23-57-64-43-99C114 55 220 31 264 25Z" fill="#e2ebd2"/>
+  <path d="M264 25c41-6 85 23 89 65 4 38-11 83-55 108-41 24-115 22-157-3-40-23-57-64-43-99C114 55 220 31 264 25Z" fill="url(#wash)"/>
   <path d="M289 39c45 1 67 23 62 61-13-17-31-36-62-61Z" fill="url(#dots)"/>
   <path d="M51 140v16m-8-8h16m272-94v14m-7-7h14M77 55v9m-4.5-4.5h9m276 90v11m-5.5-5.5h11" stroke="#7b9b6d" stroke-width="2.1" stroke-linecap="round"/>
   <path d="M73 92c0 7-4 11-11 11 7 0 11 4 11 11 0-7 4-11 11-11-7 0-11-4-11-11Zm238-66c0 5-3 8-8 8 5 0 8 3 8 8 0-5 3-8 8-8-5 0-8-3-8-8Zm-1 151c0 7-4 11-11 11 7 0 11 4 11 11 0-7 4-11 11-11-7 0-11-4-11-11Z" fill="#d8a25b"/>

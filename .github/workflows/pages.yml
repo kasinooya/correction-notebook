@@ -36,6 +36,11 @@ jobs:
           node tools/check-demo.mjs
           node --check site/app.js
           node --check site/cat.js
+          node --check site/language.js
+          node --check site/hanzi.js
+          node --check site/english-dictionary.js
+          node --check site/english-spelling.js
+          node tools/check-language.mjs
           node --check site/extension-figures.js
           node --check site/extension-bank.js
           node tools/check-cat.mjs

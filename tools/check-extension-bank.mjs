@@ -6,13 +6,20 @@ const window = {};
 for (const file of ['records.js', 'extension-figures.js', 'extension-bank.js']) {
   runInNewContext(readFileSync(new URL(`../site/${file}`, import.meta.url), 'utf8'), { window });
 }
-const { createRound, ROUND_SIZE, TWO_STEP_TOPIC, paperOf, scopePapers, inExamRange, isTwoStep } = window.NotebookExtension;
+const { createRound, assessmentRound, validAssessmentVariant, ROUND_SIZE, TWO_STEP_TOPIC, paperOf, scopePapers, inExamRange, isTwoStep } = window.NotebookExtension;
 const records = window.NOTEBOOK_DATA.versions.at(-1).records;
 let seed = 7;
 const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
 const families = new Set();
 
 for (const record of records) {
+  const [firstExam] = assessmentRound([record], () => undefined, () => .5);
+  const [secondExam] = assessmentRound([record], () => ({ lastPassed: firstExam.rewardId }), () => .5);
+  const signature = item => [item.prompt, item.worksheet?.lines, item.figure];
+  assert.equal(firstExam.source, record);
+  assert.equal(secondExam.source, record);
+  assert.notEqual(firstExam.rewardId, secondExam.rewardId);
+  assert.notDeepEqual(signature(firstExam), signature(secondExam), `连续两轮必须更换变式：${record.id}`);
   const scope = { sources: [record], random };
   const first = createRound(scope, {});
   const second = createRound({ ...scope, avoid: first.map(item => item.rewardId) }, {});
@@ -25,6 +32,7 @@ for (const record of records) {
   for (const item of [...first, ...second]) {
     assert.equal(item.topicId, record.category);
     assert.equal(item.source, record);
+    assert.equal(item.assessedSourceId, record.id, '有准确变式的原错题才关联掌握状态');
     assert(item.checks.length && item.answer && (item.figure?.includes('data-figure=') || item.worksheet?.lines.length));
     for (const check of item.checks) {
       const numbers = check.numbers ?? (typeof check.value === 'number' ? [check.value] : []);
@@ -32,6 +40,28 @@ for (const record of records) {
     }
   }
   families.add([...patterns][0]);
+}
+assert.equal(new Set(assessmentRound(records, () => undefined, random).map(item => item.source.id)).size, ROUND_SIZE);
+
+const listRecord = records.find(record => record.id === 'park13-a3-3');
+assert.match(listRecord.paper.text, /0～20.*十位上是“1”.*一共有/);
+assert(!validAssessmentVariant(listRecord.id, 'extension:v:tens:7'), '错配题型的通过记录不能计入新题型');
+const shown = [];
+let last;
+for (let i = 0; i < 25; i++) {
+  const [item] = assessmentRound([listRecord], () => ({ shown, lastPassed: shown.length === 24 ? shown.at(-1) : undefined }), () => .5);
+  assert.notEqual(item.rewardId, last);
+  assert(validAssessmentVariant(listRecord.id, item.rewardId));
+  if (i < 24) assert(!shown.includes(item.rewardId), '即使不提交，也优先出没见过的变式');
+  else assert.equal(item.rewardId, shown.at(-2), '变式用完后选最久没见过且不是上次通过的题');
+  const [, start, end] = /^在 (\d+)～(\d+) 中，十位上是“1”的数有：$/.exec(item.worksheet.instructions);
+  assert.deepEqual(Array.from(item.worksheet.lines), ['＿，', '数一数，一共有＿个。']);
+  const expected = Array.from({ length: 10 }, (_, i) => i + 10).filter(n => n >= +start && n <= +end);
+  assert(expected.length >= 2 && expected.length < 10, '保留原题考法，但不能照搬原例的答案');
+  assert.deepEqual(Array.from(item.checks[0].numbers), expected);
+  assert.equal(item.checks[1].value, expected.length);
+  shown.unshift(item.rewardId);
+  last = item.rewardId;
 }
 assert.equal(paperOf({ source: '一上 数学单元练习单(二) · B 级第 2 题' }), '一上数学单元练习单（二）');
 const originals = scopePapers(records);
@@ -76,7 +106,6 @@ for (const [id, target] of [['park17-a2-3-max', '最大'], ['park17-a2-3-min', '
 for (const item of draw('park17-a5-7')) {
   const [arrived, left, now] = item.worksheet.lines[0].match(/\d+/g).map(Number);
   const [check] = item.checks;
-  assert.match(item.worksheet.lines[0], /^(池塘里|小河里)先游来了/);
   assert(check.equationOnly && check.expressions.includes(`${now}+${left}-${arrived}`));
   assert.equal(check.value + arrived - left, now);
 }

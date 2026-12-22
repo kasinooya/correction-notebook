@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 394 240" fill="none">
+  <title>英语错题本封面 · 词卡与蓝紫铅笔</title>
+  <defs>
+    <linearGradient id="blob" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d3e2f0"/>
+      <stop offset="1" stop-color="#e0d6f2"/>
+    </linearGradient>
+    <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#a9b4d8"/></pattern>
+  </defs>
+  <path d="M262 27c42-5 86 24 90 66 4 38-12 82-56 106-42 23-114 21-156-4-39-24-56-65-42-100C115 56 219 32 262 27Z" fill="url(#blob)"/>
+  <path d="M288 41c45 1 67 23 62 61-13-17-31-36-62-61Z" fill="url(#dots)"/>
+  <path d="M51 140v16m-8-8h16m272-94v14m-7-7h14M77 55v9m-4.5-4.5h9m276 90v11m-5.5-5.5h11" stroke="#7d8fc0" stroke-width="2.1" stroke-linecap="round"/>
+  <path d="M73 92c0 7-4 11-11 11 7 0 11 4 11 11 0-7 4-11 11-11-7 0-11-4-11-11Zm238-66c0 5-3 8-8 8 5 0 8 3 8 8 0-5 3-8 8-8-5 0-8-3-8-8Zm-1 151c0 7-4 11-11 11 7 0 11 4 11 11 0-7 4-11 11-11-7 0-11-4-11-11Z" fill="#d8a25b"/>
+  <circle cx="101" cy="53" r="3" fill="#d59a52"/><circle cx="336" cy="110" r="2.5" fill="#d59a52"/><circle cx="72" cy="173" r="2.5" fill="#93a3cc"/>
+  <path d="M102 194c-8-9-6-20-5-25 10 2 18 10 20 23-3-19 1-30 13-38 6 15 1 32-11 44M98 191c-8-6-15-7-23-4 6 10 15 15 29 15" fill="#b7ca9a"/>
+  <path d="M101 183c6 4 12 12 15 21" stroke="#8ba677" stroke-width="1.5" stroke-linecap="round"/>
+  <g transform="rotate(7 217 133)">
+    <rect x="146" y="66" width="150" height="142" rx="10" fill="#5a5f96" opacity=".12"/>
+    <rect x="142" y="62" width="150" height="142" rx="10" fill="#f4ecd8" stroke="#c9bd9e" stroke-width="1.2"/>
+    <path d="M262 100h24m-24 14h24m-24 14h24" stroke="#d8cdb0" stroke-width="1.2"/>
+    <text x="274" y="92" text-anchor="middle" fill="#8b84b8" font-family="Georgia, serif" font-size="19" font-style="italic" font-weight="bold">Bb</text>
+  </g>
+  <g transform="rotate(-5 191 121)">
+    <rect x="118" y="56" width="158" height="150" rx="12" fill="#3f4a7a" opacity=".14"/>
+    <rect x="112" y="50" width="158" height="150" rx="12" fill="#7d86c8"/>
+    <rect x="115" y="48" width="152" height="149" rx="10" fill="#efe6cf"/>
+    <rect x="115" y="44" width="152" height="148" rx="10" fill="#fffaf0" stroke="#8f97cf" stroke-width="1.4"/>
+    <g stroke="#4a5490" stroke-width="3.4" stroke-linecap="round"><path d="M119 64h-11m11 21h-11m11 21h-11m11 21h-11m11 21h-11m11 21h-11"/></g>
+    <path d="M141 60h34" stroke="#a9b4d8" stroke-width="2" stroke-linecap="round"/>
+    <path d="M245 52c0 4-2.5 6.5-6.5 6.5 4 0 6.5 2.5 6.5 6.5 0-4 2.5-6.5 6.5-6.5-4 0-6.5-2.5-6.5-6.5Z" fill="#d8a25b"/>
+    <path d="M136 96h114M136 116h114M136 156h114" stroke="#b9c6e4" stroke-width="1.3"/>
+    <path d="M136 136h114" stroke="#98a8d4" stroke-width="1.5"/>
+    <text x="193" y="136" text-anchor="middle" fill="#454f8f" font-family="Georgia, serif" font-size="58" font-weight="bold">Aa</text>
+    <path d="M141 174h44" stroke="#c3cbe8" stroke-width="2" stroke-linecap="round"/>
+    <path d="M212 166c22-4 28 13 8 18-16 4-23-8-10-16" stroke="#9aa6d6" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(300 64) rotate(20)">
+    <path d="M6 0h6a5 5 0 0 1 5 5v14H1V5a5 5 0 0 1 5-5Z" fill="#b7a8d8"/>
+    <path d="M1 17h16v12H1z" fill="#e9e1b2"/>
+    <path d="M1 27h16v95H1z" fill="#6f74c4"/>
+    <path d="M6 27h5v95H6z" fill="#9297dd"/>
+    <path d="M1 122h16l-8 17-8-17Z" fill="#e9c797"/>
+    <path d="m6 133 3 6 3-6H6Z" fill="#3a3f5c"/>
+    <path d="M1 22h16" stroke="#b4a17a" stroke-width="1.2"/>
+  </g>
+</svg>
